@@ -1,0 +1,3 @@
+# Obsidian: App-Ordner komplett ignorieren
+.obsidian/
+.trash/
