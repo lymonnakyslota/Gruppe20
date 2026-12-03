@@ -31,13 +31,15 @@ def create_user(db, username, password):
 def login(db, username, password):
     #KI
     row = db.execute(
-        "SELECT password_hash, salt, iterations FROM accounts WHERE username = ?",
+        "SELECT id, password_hash, salt, iterations FROM accounts WHERE username = ?",
         (username,),
     ).fetchone()
     if row is None:
-        return False
-    key, salt, iterations = row
-    return check_password(password, salt, key, iterations)
+        return None
+    user_id, key, salt, iterations = row
+    if check_password(password, salt, key, iterations):
+        return user_id
+    return None
     #KI
 
 if __name__ == "__main__":
