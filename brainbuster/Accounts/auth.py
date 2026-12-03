@@ -8,7 +8,7 @@ PEPPER = "GeheimerPepperWert"
 ALGO = "sha256"
 ITERATIONS = 100_000
 
-def compute_hash(password, salt):
+def compute_hash(password, salt, iterations=ITERATIONS):
     iterations = ITERATIONS
     hash_value = hashlib.pbkdf2_hmac(
         ALGO,
@@ -21,10 +21,10 @@ def compute_hash(password, salt):
 
 def create_secure_hash(password):
     salt = secrets.token_bytes(16)
-    return compute_hash(password, salt)
+    return salt, compute_hash(password, salt)
 
 #KI
 def check_password(password, salt, stored_hash, iterations=ITERATIONS):
-    _, new_hash = create_secure_hash(password, salt, iterations)   # neu berechnen
-    return hmac.compare_digest(new_hash, stored_hash)        # vergleichen
+    new_hash = compute_hash(password, salt, iterations)   # neu berechnen
+    return hmac.compare_digest(new_hash, stored_hash)     # vergleichen
 #KI
