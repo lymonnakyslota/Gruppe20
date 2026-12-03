@@ -9,7 +9,6 @@ ALGO = "sha256"
 ITERATIONS = 100_000
 
 def compute_hash(password, salt, iterations=ITERATIONS):
-    iterations = ITERATIONS
     hash_value = hashlib.pbkdf2_hmac(
         ALGO,
         password.encode('utf-8') + PEPPER.encode('utf-8'),  
@@ -17,7 +16,7 @@ def compute_hash(password, salt, iterations=ITERATIONS):
         iterations
     )
     new_hash = salt + hash_value
-    return salt, new_hash
+    return new_hash
 
 def create_secure_hash(password):
     salt = secrets.token_bytes(16)
