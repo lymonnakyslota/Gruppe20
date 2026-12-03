@@ -1,3 +1,5 @@
 # Obsidian: App-Ordner komplett ignorieren
 .obsidian/
 .trash/
+__pycache__/
+*.pyc
