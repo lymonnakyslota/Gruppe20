@@ -1,6 +1,6 @@
 import sqlite3
 import os
-from auth_v2 import check_password, create_secure_hash, ALGO, ITERATIONS
+from auth import check_password, create_secure_hash, ALGO, ITERATIONS
  
 def check_db(filename):
     return os.path.exists(filename)
