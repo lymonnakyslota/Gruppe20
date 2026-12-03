@@ -1,16 +1,8 @@
 import sqlite3
-import os
 from auth import check_password, create_secure_hash, ALGO, ITERATIONS
 
 DB_FILE = 'users.db'
 SCHEMA_FILE = 'schema.sql'
- 
-def check_db(db_file):
-    return os.path.exists(db_file)
- 
-if check_db(DB_FILE):
-    print('Database already exists. Exiting...')
-    exit(0)
 
 #KI
 def init_db(db_file=DB_FILE, schema_file=SCHEMA_FILE):
@@ -47,3 +39,10 @@ def login(db, username, password):
     key, salt, iterations = row
     return check_password(password, salt, key, iterations)
     #KI
+
+if __name__ == "__main__":
+    db = init_db()
+    print(create_user(db, "max", "geheim123"))   # True
+    print(create_user(db, "max", "x"))           # False (Name schon vergeben)
+    print(login(db, "max", "geheim123"))         # True
+    print(login(db, "max", "falsch"))            # False
