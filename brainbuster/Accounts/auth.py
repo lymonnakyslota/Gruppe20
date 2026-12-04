@@ -2,9 +2,10 @@ import secrets
 import hashlib
 #KI
 import hmac
+import os
 #KI
 
-PEPPER = "GeheimerPepperWert"
+PEPPER = os.environ.get("PEPPER")
 ALGO = "sha256"
 ITERATIONS = 100_000
 
