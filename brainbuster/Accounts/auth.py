@@ -2,18 +2,19 @@ import secrets
 import hashlib
 #KI
 import hmac
-import os
+#import os
 #KI
 
-PEPPER = os.environ.get("PEPPER")
+#KI PEPPER = os.environ.get("PEPPER", "nur-zum-testen")
+# nur bei Server relevant PEPPER = "GeheimerPepperWert"
 ALGO = "sha256"
 ITERATIONS = 100_000
 
 def compute_hash(password, salt, iterations=ITERATIONS):
     hash_value = hashlib.pbkdf2_hmac(
         ALGO,
-        password.encode('utf-8') + PEPPER.encode('utf-8'),  
-#        salt_bytes.fromhex(salt),
+        password.encode('utf-8'), # + PEPPER.encode('utf-8'),
+#       salt_bytes.fromhex(salt),
         salt.encode('utf-8'), # https://www.geeksforgeeks.org/python/python-strings-encode-method/
         iterations
     )
