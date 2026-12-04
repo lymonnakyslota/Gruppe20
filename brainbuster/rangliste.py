@@ -48,7 +48,10 @@ def get_top(limit=10, db_file=DB_FILE):
 
     Rückgabe: Liste von (username, score)-Tupeln.
     Bei gleicher Punktzahl entscheidet der Name alphabetisch.
+    Legt die Tabelle bei Bedarf an, damit der Aufruf vor dem ersten
+    Spiel nicht mit "no such table" abbricht.
     """
+    init_scores(db_file)
     db = _verbindung(db_file)
     try:
         rows = db.execute(
