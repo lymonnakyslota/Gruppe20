@@ -8,7 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      BB_PEPPER: ${{ secrets.BB_PEPPER }}
+      BB_PEPPER: ${{ secrets.PEPPER }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
