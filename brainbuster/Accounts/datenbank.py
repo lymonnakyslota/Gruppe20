@@ -44,7 +44,4 @@ def login(db, username, password):
 
 if __name__ == "__main__":
     db = init_db()
-    print(create_user(db, "max", "geheim123"))   # True
-    print(create_user(db, "max", "x"))           # False (Name schon vergeben)
-    print(login(db, "max", "geheim123"))         # True
-    print(login(db, "max", "falsch"))            # False
+    print(create_user(db, "TestUser1", "insecure"))   # True
