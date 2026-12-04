@@ -12,18 +12,22 @@ def compute_hash(password, salt, iterations=ITERATIONS):
     hash_value = hashlib.pbkdf2_hmac(
         ALGO,
         password.encode('utf-8') + PEPPER.encode('utf-8'),  
-        salt,
+#        salt_bytes.fromhex(salt),
+        salt.encode('utf-8'), # https://www.geeksforgeeks.org/python/python-strings-encode-method/
         iterations
     )
-    new_hash = salt + hash_value
-    return new_hash
+#   https://docs.python.org/3/builtins/stdtypes.html#bytes.hex
+#   new_hash = b'\xf0\xf1\xf2'.hex()
+    return hash_value.hex()
 
 def create_secure_hash(password):
-    salt = secrets.token_bytes(16)
+    salt = secrets.token_hex(16)
     return salt, compute_hash(password, salt)
 
 #KI
 def check_password(password, salt, stored_hash, iterations=ITERATIONS):
-    new_hash = compute_hash(password, salt, iterations)   # neu berechnen
-    return hmac.compare_digest(new_hash, stored_hash)     # vergleichen
+    hash_value = compute_hash(password, salt, iterations)   # neu berechnen
+    return hmac.compare_digest(hash_value, stored_hash)     # vergleichen
 #KI
+
+print(create_secure_hash("insecure"))
