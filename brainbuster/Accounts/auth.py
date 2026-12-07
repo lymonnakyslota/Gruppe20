@@ -5,7 +5,7 @@ import hmac
 #KI
 
 ALGO = "sha256"
-ITERATIONS = 100_000
+ITERATIONS = 600_000  #https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
 def compute_hash(password, salt, iterations=ITERATIONS):
     hash_value = hashlib.pbkdf2_hmac(
@@ -25,5 +25,3 @@ def check_password(password, salt, stored_hash, iterations=ITERATIONS):
     hash_value = compute_hash(password, salt, iterations)   # neu berechnen
     return hmac.compare_digest(hash_value, stored_hash)     # vergleichen
 #KI
-
-print(create_secure_hash("insecure"))

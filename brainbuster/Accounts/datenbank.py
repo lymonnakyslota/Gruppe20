@@ -42,6 +42,6 @@ def login(db, username, password):
     return None
     #KI
 
-if __name__ == "__main__":
-    db = init_db()
-    print(create_user(db, "TestUser1", "insecure"))   # True
+#if __name__ == "__main__":
+#    db = init_db()
+#    print(create_user(db, "TestUser1", "insecure"))   # True

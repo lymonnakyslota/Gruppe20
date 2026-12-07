@@ -5,8 +5,19 @@ Gleichstände werden als Wettkampf-Ranking dargestellt (1, 1, 3).
 """
 
 import sqlite3
+import unicodedata
 
 DB_FILE = "scores.db"
+
+
+def _name_key(name):
+    """Sortierschlüssel für Namen: Groß/Klein und Akzente egal.
+
+    "Ärger" und "arger" ergeben denselben Schlüssel, ebenso "Bea" und "bea".
+    """
+    zerlegt = unicodedata.normalize("NFKD", name)
+    ohne_akzente = "".join(c for c in zerlegt if not unicodedata.combining(c))
+    return ohne_akzente.casefold()
 
 
 def _verbindung(db_file=DB_FILE):
@@ -30,6 +41,8 @@ def init_scores(db_file=DB_FILE):
 
 def save_score(username, score, db_file=DB_FILE):
     """Speichert die Punktzahl eines Spiels. Gibt True zurück bei Erfolg."""
+    if isinstance(score, bool) or not isinstance(score, int) or score < 0:
+        raise ValueError(f"score muss eine ganze Zahl >= 0 sein, war {score!r}")
     init_scores(db_file)
     db = _verbindung(db_file)
     try:
@@ -47,21 +60,25 @@ def get_top(limit=10, db_file=DB_FILE):
     """Liefert die Top-`limit` Ergebnisse, absteigend nach Punkten.
 
     Rückgabe: Liste von (username, score)-Tupeln.
-    Bei gleicher Punktzahl entscheidet der Name alphabetisch.
+    Bei gleicher Punktzahl entscheidet der Name alphabetisch, wobei
+    Groß/Klein und Umlaute keine Rolle spielen ("Ärger" kommt vor "Bea").
     Legt die Tabelle bei Bedarf an, damit der Aufruf vor dem ersten
     Spiel nicht mit "no such table" abbricht.
     """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"limit muss eine ganze Zahl >= 0 sein, war {limit!r}")
     init_scores(db_file)
     db = _verbindung(db_file)
     try:
         rows = db.execute(
-            "SELECT username, score FROM scores "
-            "ORDER BY score DESC, username ASC LIMIT ?",
-            (limit,),
+            "SELECT username, score FROM scores ORDER BY score DESC"
         ).fetchall()
-        return rows
     finally:
         db.close()
+    # In Python sortieren: SQLite vergleicht Text Byte für Byte, dabei
+    # landen alle Großbuchstaben vor allen Kleinbuchstaben und "Ä" hinter "z".
+    rows.sort(key=lambda r: (-r[1], _name_key(r[0]), r[0]))
+    return rows[:limit]
 
 
 def format_ranking(rows):

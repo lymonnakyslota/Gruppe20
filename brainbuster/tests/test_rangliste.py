@@ -9,6 +9,8 @@ gegenseitig beeinflussen.
 import os
 import sys
 
+import pytest
+
 # brainbuster/-Ordner importierbar machen (Tests liegen in brainbuster/tests/).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -55,3 +57,129 @@ def test_get_top_beachtet_limit(tmp_path):
 # 6: format_ranking() gibt bei leerer Liste einen leeren String zurück.
 def test_format_ranking_leer():
     assert format_ranking([]) == ""
+
+
+# ---------------------------------------------------------------------------
+# Punktzahl-Prüfung in save_score() (Punkt 1)
+# ---------------------------------------------------------------------------
+
+# 7: Text als Punktzahl wird abgelehnt, statt als typeof='text' zu landen.
+def test_save_score_lehnt_text_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", "abc", db_file=db)
+
+
+# 8: "100" wird nicht stillschweigend zu 100 umgewandelt.
+def test_save_score_lehnt_zahl_als_text_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", "100", db_file=db)
+
+
+# 9: Kommazahlen werden abgelehnt (Spalte ist INTEGER).
+def test_save_score_lehnt_kommazahl_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", 99.9, db_file=db)
+
+
+# 10: Negative Punkte gibt es im Quiz nicht.
+def test_save_score_lehnt_negativen_wert_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", -50, db_file=db)
+
+
+# 11: bool muss vor int geprüft werden - isinstance(True, int) ist True.
+def test_save_score_lehnt_bool_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", True, db_file=db)
+    with pytest.raises(ValueError):
+        save_score("Anna", False, db_file=db)
+
+
+# 12: None wird abgelehnt, bevor SQLite einen IntegrityError wirft.
+def test_save_score_lehnt_none_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", None, db_file=db)
+
+
+# 13: Bei abgelehntem Wert wird die Datenbank gar nicht erst angelegt.
+def test_save_score_legt_bei_fehler_keine_db_an(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        save_score("Anna", "abc", db_file=db)
+    assert not os.path.exists(db)
+
+
+# ---------------------------------------------------------------------------
+# limit-Prüfung in get_top() (Punkt 3)
+# ---------------------------------------------------------------------------
+
+# 14: Negatives limit liefert nicht "alle außer den letzten n", sondern Fehler.
+def test_get_top_lehnt_negatives_limit_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        get_top(-1, db_file=db)
+
+
+# 15: Kommazahl als limit wird abgelehnt statt TypeError aus dem Slice.
+def test_get_top_lehnt_kommazahl_als_limit_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        get_top(2.7, db_file=db)
+
+
+# 16: True würde sonst als 1 durchgehen (rows[:True] == rows[:1]).
+def test_get_top_lehnt_bool_als_limit_ab(tmp_path):
+    db = str(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        get_top(True, db_file=db)
+
+
+# 17: limit=0 bleibt gültig und liefert eine leere Liste.
+def test_get_top_null_limit_liefert_leere_liste(tmp_path):
+    db = str(tmp_path / "test.db")
+    save_score("Anna", 100, db_file=db)
+    assert get_top(0, db_file=db) == []
+
+
+# ---------------------------------------------------------------------------
+# Sortierung (Punkt 2)
+# ---------------------------------------------------------------------------
+
+# 18: Klein- und Großschreibung darf die Reihenfolge nicht bestimmen.
+#     Vor der Änderung kam "Bea, Zoe, anna, clara" heraus (Großbuchstaben
+#     haben kleinere Codepoints als Kleinbuchstaben).
+def test_get_top_sortiert_ohne_gross_klein_unterschied(tmp_path):
+    db = str(tmp_path / "test.db")
+    for name in ["anna", "Bea", "Zoe", "clara"]:
+        save_score(name, 100, db_file=db)
+    assert [name for name, _ in get_top(10, db_file=db)] == [
+        "anna", "Bea", "clara", "Zoe"
+    ]
+
+
+# 19: Umlaute sortieren wie ihr Grundbuchstabe, nicht hinter "z".
+#     Vor der Änderung kam "Zoe, anna, bea, Ärger, Öl" heraus.
+def test_get_top_sortiert_umlaute_wie_grundbuchstaben(tmp_path):
+    db = str(tmp_path / "test.db")
+    for name in ["Zoe", "anna", "Ärger", "bea", "Öl"]:
+        save_score(name, 100, db_file=db)
+    assert [name for name, _ in get_top(10, db_file=db)] == [
+        "anna", "Ärger", "bea", "Öl", "Zoe"
+    ]
+
+
+# 20: Die Punkte bleiben das erste Sortierkriterium.
+def test_get_top_punkte_gehen_vor_namen(tmp_path):
+    db = str(tmp_path / "test.db")
+    save_score("Zoe", 50, db_file=db)
+    save_score("anna", 300, db_file=db)
+    save_score("Bea", 100, db_file=db)
+    assert get_top(10, db_file=db) == [
+        ("anna", 300), ("Bea", 100), ("Zoe", 50)
+    ]
