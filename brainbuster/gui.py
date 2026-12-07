@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 from game_logic import QuizGame
+from rangliste import format_ranking, get_top, save_score
 
 
 root = tk.Tk()
@@ -20,6 +21,25 @@ canvas = tk.Canvas(root, width=1672, height=941, highlightthickness=0)
 canvas.place(x=0, y=0, relwidth=1, relheight=1)
 canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw")
 letzte_canvas_groesse = (1672, 941)
+
+BASIS_BREITE = 1672
+BASIS_HOEHE = 941
+
+
+def Basis_zu_canvas(x, y):
+    """Rechnet Basiskoordinaten (1672x941) auf die aktuelle Canvas-Größe um.
+
+    Fenster_groesse_geaendert() skaliert vorhandene Canvas-Objekte mit
+    canvas.scale("all"). Neu gezeichnete Objekte müssen deshalb ebenfalls
+    auf die aktuelle Größe umgerechnet werden, sonst sitzen sie nach einem
+    Resize nicht mehr an der richtigen Stelle.
+    """
+    # Salem
+    breite = canvas.winfo_width()
+    hoehe = canvas.winfo_height()
+    if breite < 2 or hoehe < 2:
+        return x, y
+    return x * breite / BASIS_BREITE, y * hoehe / BASIS_HOEHE
 
 
 def Hintergrund_zeichnen():
@@ -67,6 +87,47 @@ benutzername_entry.focus()
 
 
 
+def Rangliste_oeffnen():
+    """Zeigt die Top-10-Rangliste auf dem Canvas an."""
+    # Salem
+    global canvas_bild_id
+
+    # Anmeldefelder und bisherige Buttons entfernen
+    for widget in root.winfo_children():
+        if widget is not canvas:
+            widget.destroy()
+
+    # Canvas leeren und Hintergrund erneut anzeigen
+    canvas.delete("all")
+    canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw", tags="hintergrund")
+
+    canvas.create_text(
+        *Basis_zu_canvas(836, 120),
+        text="Rangliste",
+        font=("Arial", 30, "bold"),
+        fill="white"
+    )
+
+    eintraege = format_ranking(get_top(10))
+    if eintraege:
+        text = eintraege
+    else:
+        text = "Noch keine Ergebnisse gespeichert."
+
+    canvas.create_text(
+        *Basis_zu_canvas(836, 420),
+        text=text,
+        font=("Arial", 18),
+        fill="white",
+        justify="left"
+    )
+
+    tk.Button(
+        root, text="Zurück",
+        command=Persoenliche_Oberflaeche
+    ).place(relx=0.5, rely=0.88, anchor="center")
+
+
 def Persoenliche_Oberflaeche():
     global canvas_bild_id
     # Anmeldefelder und bisherige Buttons entfernen
@@ -79,7 +140,7 @@ def Persoenliche_Oberflaeche():
     canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw", tags="hintergrund")
 
     canvas.create_text(
-        836, 450,
+        *Basis_zu_canvas(836, 450),
         text=f"Willkommen, {aktueller_benutzername}!",
         font=("Arial", 28, "bold"),
         fill="white"
@@ -93,7 +154,7 @@ def Persoenliche_Oberflaeche():
 
     Button_Rangliste = tk.Button(
         root, text="Rangliste",
-        command=lambda: root.Rangliste_oeffnen()  # Hier wird die Funktion Rangliste öffnen aufgerufen
+        command=Rangliste_oeffnen  # Hier wird die Funktion Rangliste öffnen aufgerufen
     )
     Button_Rangliste.place(relx=0.5, rely=0.70, anchor="center")
 
@@ -106,17 +167,19 @@ def Persoenliche_Oberflaeche():
 
 spiel = None
 aktuelle_frage_nummer = 0
+spiel_gespeichert = False
 
 
 def Spiel_starten():
-    global spiel, aktuelle_frage_nummer
+    global spiel, aktuelle_frage_nummer, spiel_gespeichert
     spiel = QuizGame()
     aktuelle_frage_nummer = 0
+    spiel_gespeichert = False
     Frage_anzeigen()
 
 
 def Frage_anzeigen():
-    global aktuelle_frage_nummer, canvas_bild_id
+    global aktuelle_frage_nummer, canvas_bild_id, spiel_gespeichert
 
     # Alte Widgets entfernen und Hintergrund neu zeichnen
     for widget in root.winfo_children():
@@ -129,8 +192,13 @@ def Frage_anzeigen():
     frage = spiel.aktuelle_frage()
 
     if frage is None:
+        # Salem: Punktzahl am Spielende speichern, damit die Rangliste sie findet
+        if not spiel_gespeichert:
+            save_score(aktueller_benutzername or "Gast", spiel.punkte)
+            spiel_gespeichert = True
+
         canvas.create_text(
-            836, 450,
+            *Basis_zu_canvas(836, 450),
             text=f"Spiel beendet! Deine Punkte: {spiel.punkte}",
             font=("Arial", 24, "bold"),
             fill="white"
@@ -142,21 +210,21 @@ def Frage_anzeigen():
         tk.Button(root, text="Zurück zur Persönlichen Oberfläche", command=Persoenliche_Oberflaeche).place(
             relx=0.5, rely=0.68, anchor="center"
         )
-        tk.Button(root, text="Rangliste", command=lambda: root.Rangliste_oeffnen()).place(
+        tk.Button(root, text="Rangliste", command=Rangliste_oeffnen).place(
             relx=0.5, rely=0.76, anchor="center"
         )
         return
 
     aktuelle_frage_nummer += 1
     canvas.create_text(
-        836, 70,
+        *Basis_zu_canvas(836, 70),
         text=f"Frage {aktuelle_frage_nummer} von 20    |    Score: {spiel.punkte}",
         font=("Arial", 18, "bold"),
         fill="white"
     )
 
     canvas.create_text(
-        836, 420,
+        *Basis_zu_canvas(836, 420),
         text=frage["question"],
         font=("Arial", 20, "bold"),
         fill="white",
@@ -187,7 +255,7 @@ def Antwort_geklickt(auswahl):
     meldung = "Richtig!" if ergebnis["richtig"] else "Falsch!"
 
     canvas.create_text(
-        836, 740,
+        *Basis_zu_canvas(836, 740),
         text=meldung,
         font=("Arial", 18, "bold"),
         fill="white"
@@ -215,7 +283,7 @@ def Anmelden():
         benutzername_entry.config(state="disabled")
 
         # Passwort-Überschrift ebenfalls transparent aufs Bild schreiben
-        canvas.create_text(836, 735, text="Passwort:", font=("Arial", 16, "bold"), fill="white")
+        canvas.create_text(*Basis_zu_canvas(836, 735), text="Passwort:", font=("Arial", 16, "bold"), fill="white")
 
         passwort_entry = tk.Entry(root, show="*", bg="white", fg="black", relief="solid", bd=2, font=("Arial", 14), justify="center")
         passwort_entry.place(relx=0.5, rely=0.83, anchor="center", width=260)

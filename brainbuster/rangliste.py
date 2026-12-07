@@ -6,8 +6,11 @@ Gleichstände werden als Wettkampf-Ranking dargestellt (1, 1, 3).
 
 import sqlite3
 import unicodedata
+from pathlib import Path
 
-DB_FILE = "scores.db"
+# Salem: fester Pfad neben diesem Modul, damit die Rangliste unabhaengig vom
+# Startverzeichnis immer dieselbe Datei nutzt.
+DB_FILE = str(Path(__file__).resolve().parent / "scores.db")
 
 
 def _name_key(name):
