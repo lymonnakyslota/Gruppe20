@@ -9,7 +9,7 @@ root = tk.Tk()
 root.title("Brainbuster")
 root.geometry("1672x941")
 
-Hintergrund = Path(__file__).resolve().parent / "C:\\Users\\fredd\\OneDrive\\Dokumente\\Ausbildung\\ITECH 2025-2028\\Lernfeld 8\\Mitternachtsblauer Quiz-Hintergrund mit sanften Symbolen.png"
+Hintergrund = Path(__file__).resolve().parent / "Assets" / "Hintergrund.png"
 bild1 = tk.PhotoImage(file=Hintergrund)
 
 # 1. Canvas statt bild1_label verwenden (für echten transparenten Text)
