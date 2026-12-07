@@ -2,6 +2,9 @@ import tkinter as tk
 from pathlib import Path
 
 
+from game_logic import QuizGame
+
+
 root = tk.Tk()
 root.title("Brainbuster")
 root.geometry("1672x941")
@@ -24,6 +27,8 @@ benutzername_entry = tk.Entry(root, bg="white", fg="black", relief="solid", bd=2
 benutzername_entry.place(relx=0.5, rely=0.68, anchor="center", width=260)
 benutzername_entry.focus()
 
+
+
 def Persoenliche_Oberflaeche():
     name = benutzername_entry.get()
 
@@ -45,7 +50,7 @@ def Persoenliche_Oberflaeche():
 
     Button_Spiel = tk.Button(
         root, text="Spiel starten",
-        command=lambda: root.Spielstarten()  # Hier wird die Funktion Spiels starten aufgerufen
+        command=Spiel_starten
     )
     Button_Spiel.place(relx=0.5, rely=0.62, anchor="center")
 
@@ -61,6 +66,75 @@ def Persoenliche_Oberflaeche():
     )
     Button_Ausloggen.place(relx=0.5, rely=0.78, anchor="center")
         
+
+spiel = None
+
+
+def Spiel_starten():
+    global spiel
+    spiel = QuizGame()
+    Frage_anzeigen()
+
+
+def Frage_anzeigen():
+    # Alte Widgets entfernen und Hintergrund neu zeichnen
+    for widget in root.winfo_children():
+        if widget is not canvas:
+            widget.destroy()
+
+    canvas.delete("all")
+    canvas.create_image(0, 0, image=bild1, anchor="nw")
+
+    frage = spiel.aktuelle_frage()
+
+    if frage is None:
+        canvas.create_text(
+            836, 450,
+            text=f"Spiel beendet! Deine Punkte: {spiel.punkte}",
+            font=("Arial", 24, "bold"),
+            fill="white"
+        )
+        return
+
+    canvas.create_text(
+        836, 420,
+        text=frage["question"],
+        font=("Arial", 20, "bold"),
+        fill="white",
+        width=900
+    )
+
+    for nummer, antwort in enumerate(frage["answers"]):
+        button = tk.Button(
+            root,
+            text=antwort,
+            font=("Arial", 14),
+            command=lambda auswahl=nummer: Antwort_geklickt(auswahl)
+        )
+        button.place(
+            relx=0.5,
+            rely=0.60 + nummer * 0.07,
+            anchor="center",
+            width=300
+        )
+
+
+def Antwort_geklickt(auswahl):
+    ergebnis = spiel.antwort_pruefen(auswahl)
+
+    if ergebnis is None:
+        return
+
+    meldung = "Richtig!" if ergebnis["richtig"] else "Falsch!"
+
+    canvas.create_text(
+        836, 740,
+        text=meldung,
+        font=("Arial", 18, "bold"),
+        fill="white"
+    )
+
+    root.after(700, Frage_anzeigen)
 
 def Passwort_pruefen(passwort_entry):
     passwort = passwort_entry.get()
