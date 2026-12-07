@@ -1,5 +1,6 @@
 
 import sqlite3
+import random
 from questions import questions
 
 
@@ -41,7 +42,6 @@ def get_questions():
     cursor.execute("SELECT * FROM questions")
     fragen = cursor.fetchall()
     verbindung.close()
-
     return fragen
 
 
@@ -54,8 +54,12 @@ def get_questions_by_category(category):
     return fragen
 
 
-fragen = get_questions()
-print("Alle Fragen:", len(fragen))
+def get_random_questions():
+    fragen = get_questions()
+    return random.sample(fragen, 15)
 
-it_fragen = get_questions_by_category("IT")
-print("IT-Fragen:", len(it_fragen))
+
+if __name__ == "__main__":
+    print("Alle Fragen:", len(get_questions()))
+    print("IT-Fragen:", len(get_questions_by_category("IT")))
+    print("Fragen für das Spiel:", len(get_random_questions()))
