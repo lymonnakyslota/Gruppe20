@@ -5,7 +5,7 @@ import hmac
 #KI
 
 ALGO = "sha256"
-ITERATIONS = 100_000
+ITERATIONS = 600_000
 
 def compute_hash(password, salt, iterations=ITERATIONS):
     hash_value = hashlib.pbkdf2_hmac(
