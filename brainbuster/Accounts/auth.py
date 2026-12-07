@@ -25,5 +25,3 @@ def check_password(password, salt, stored_hash, iterations=ITERATIONS):
     hash_value = compute_hash(password, salt, iterations)   # neu berechnen
     return hmac.compare_digest(hash_value, stored_hash)     # vergleichen
 #KI
-
-print(create_secure_hash("insecure"))
