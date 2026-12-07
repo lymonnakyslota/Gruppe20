@@ -16,6 +16,7 @@ def fragen_laden():
                    correct_answer, points
             FROM {TABELLENNAME}
             ORDER BY RANDOM()
+            LIMIT 20
         """).fetchall()
 
     fragen = []
@@ -50,6 +51,7 @@ class QuizGame:
         self.fragen = fragen_laden()
         self.frage_index = 0
         self.punkte = 0
+        self.richtige_antworten = 0
 
     def aktuelle_frage(self):
         if self.frage_index >= len(self.fragen):
@@ -66,11 +68,26 @@ class QuizGame:
         richtig = auswahl == frage["correct_index"]
         punkte_dazu = int(frage["points"]) if richtig else 0
         self.punkte += punkte_dazu
+        if richtig:
+            self.richtige_antworten += 1
         self.frage_index += 1
+        fertig = self.aktuelle_frage() is None
 
         return {
             "richtig": richtig,
             "punkte_dazu": punkte_dazu,
             "punkte": self.punkte,
-            "fertig": self.aktuelle_frage() is None
+            "fertig": fertig,
+            "zusammenfassung": self.zusammenfassung() if fertig else None
+        }
+
+    def zusammenfassung(self):
+        if self.aktuelle_frage() is not None:
+            return None
+
+        return {
+            "fragen": len(self.fragen),
+            "beantwortet": self.frage_index,
+            "richtig": self.richtige_antworten,
+            "punkte": self.punkte
         }

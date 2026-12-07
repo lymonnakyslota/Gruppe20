@@ -1,3 +1,5 @@
+
+
 import tkinter as tk
 from pathlib import Path
 
@@ -8,14 +10,50 @@ from game_logic import QuizGame
 root = tk.Tk()
 root.title("Brainbuster")
 root.geometry("1672x941")
+aktueller_benutzername = ""
 
 Hintergrund = Path(__file__).resolve().parent / "Assets" / "Hintergrund.png"
-bild1 = tk.PhotoImage(file=Hintergrund)
+bild1 = tk.PhotoImage(file=str(Hintergrund))
 
 # 1. Canvas statt bild1_label verwenden (für echten transparenten Text)
 canvas = tk.Canvas(root, width=1672, height=941, highlightthickness=0)
 canvas.place(x=0, y=0, relwidth=1, relheight=1)
-canvas.create_image(0, 0, image=bild1, anchor="nw")
+canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw")
+letzte_canvas_groesse = (1672, 941)
+
+
+def Hintergrund_zeichnen():
+    global canvas_bild_id
+    hintergrund_ids = canvas.find_withtag("hintergrund")
+    if hintergrund_ids:
+        canvas_bild_id = hintergrund_ids[0]
+        canvas.coords(canvas_bild_id, 0, 0)
+        canvas.itemconfig(canvas_bild_id, image=bild1)
+    else:
+        canvas_bild_id = canvas.create_image(
+            0, 0, image=bild1, anchor="nw", tags="hintergrund"
+        )
+    canvas.tag_lower(canvas_bild_id)
+
+
+def Fenster_groesse_geaendert(event):
+    global letzte_canvas_groesse
+    breite, hoehe = event.width, event.height
+    alte_breite, alte_hoehe = letzte_canvas_groesse
+    if breite < 2 or hoehe < 2 or alte_breite < 2 or alte_hoehe < 2:
+        return
+
+    faktor_x = breite / alte_breite
+    faktor_y = hoehe / alte_hoehe
+    # Canvas-Texte wie platzierte Buttons positionieren: Koordinaten mitskalieren,
+    # Schriftgröße und Textbreite jedoch unverändert lassen.
+    canvas.scale("all", 0, 0, faktor_x, faktor_y)
+
+    letzte_canvas_groesse = (breite, hoehe)
+    Hintergrund_zeichnen()
+
+
+canvas.bind("<Configure>", Fenster_groesse_geaendert)
 
 # 2. Text völlig transparent direkt aufs Bild schreiben (ohne Kasten!)
 canvas.create_text(836, 590, text="Benutzername:", font=("Arial", 16, "bold"), fill="white")
@@ -30,8 +68,7 @@ benutzername_entry.focus()
 
 
 def Persoenliche_Oberflaeche():
-    name = benutzername_entry.get()
-
+    global canvas_bild_id
     # Anmeldefelder und bisherige Buttons entfernen
     for widget in root.winfo_children():
         if widget is not canvas:
@@ -39,11 +76,11 @@ def Persoenliche_Oberflaeche():
 
     # Canvas leeren und Hintergrund erneut anzeigen
     canvas.delete("all")
-    canvas.create_image(0, 0, image=bild1, anchor="nw")
+    canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw", tags="hintergrund")
 
     canvas.create_text(
         836, 450,
-        text=f"Willkommen, {name}!",
+        text=f"Willkommen, {aktueller_benutzername}!",
         font=("Arial", 28, "bold"),
         fill="white"
     )
@@ -68,22 +105,26 @@ def Persoenliche_Oberflaeche():
         
 
 spiel = None
+aktuelle_frage_nummer = 0
 
 
 def Spiel_starten():
-    global spiel
+    global spiel, aktuelle_frage_nummer
     spiel = QuizGame()
+    aktuelle_frage_nummer = 0
     Frage_anzeigen()
 
 
 def Frage_anzeigen():
+    global aktuelle_frage_nummer, canvas_bild_id
+
     # Alte Widgets entfernen und Hintergrund neu zeichnen
     for widget in root.winfo_children():
         if widget is not canvas:
             widget.destroy()
 
     canvas.delete("all")
-    canvas.create_image(0, 0, image=bild1, anchor="nw")
+    canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw", tags="hintergrund")
 
     frage = spiel.aktuelle_frage()
 
@@ -94,7 +135,25 @@ def Frage_anzeigen():
             font=("Arial", 24, "bold"),
             fill="white"
         )
+
+        tk.Button(root, text="Nächste Runde", command=Spiel_starten).place(
+            relx=0.5, rely=0.60, anchor="center"
+        )
+        tk.Button(root, text="Zurück zur Persönlichen Oberfläche", command=Persoenliche_Oberflaeche).place(
+            relx=0.5, rely=0.68, anchor="center"
+        )
+        tk.Button(root, text="Rangliste", command=lambda: root.Rangliste_oeffnen()).place(
+            relx=0.5, rely=0.76, anchor="center"
+        )
         return
+
+    aktuelle_frage_nummer += 1
+    canvas.create_text(
+        836, 70,
+        text=f"Frage {aktuelle_frage_nummer} von 20    |    Score: {spiel.punkte}",
+        font=("Arial", 18, "bold"),
+        fill="white"
+    )
 
     canvas.create_text(
         836, 420,
@@ -147,9 +206,11 @@ def Passwort_pruefen(passwort_entry):
         canvas.itemconfig(status_text_id, text="Passwort falsch! Bitte erneut versuchen.", fill="#f87171")
 
 def Anmelden():
+    global aktueller_benutzername
     benutzername = benutzername_entry.get()
 
     if benutzername == "1234":
+        aktueller_benutzername = benutzername
         canvas.itemconfig(status_text_id, text="Benutzername korrekt! Passwort eingeben:", fill="#4ade80")
         benutzername_entry.config(state="disabled")
 
