@@ -1,3 +1,7 @@
+#Gibt Funktionen für die erstellung von Hashwerten und und validierung von Passwörtern.
+#
+
+
 import secrets
 import hashlib
 #KI

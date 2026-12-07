@@ -1,3 +1,5 @@
+#Gibt Funktionen für die Erstellung von Benutzern und für die Anmeldung von Benutzern.
+
 import sqlite3
 from auth import check_password, create_secure_hash, ALGO, ITERATIONS, min_requirements
 
