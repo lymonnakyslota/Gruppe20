@@ -1,3 +1,7 @@
+#Gibt Funktionen für die erstellung von Hashwerten und und validierung von Passwörtern.
+#
+
+
 import secrets
 import hashlib
 #KI
@@ -6,6 +10,8 @@ import hmac
 
 ALGO = "sha256"
 ITERATIONS = 600_000  #https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+MIN_PASSWORD_LENGTH = 8
+MAX_USERNAME_LENGTH = 20
 
 def compute_hash(password, salt, iterations=ITERATIONS):
     hash_value = hashlib.pbkdf2_hmac(
@@ -25,3 +31,12 @@ def check_password(password, salt, stored_hash, iterations=ITERATIONS):
     hash_value = compute_hash(password, salt, iterations)   # neu berechnen
     return hmac.compare_digest(hash_value, stored_hash)     # vergleichen
 #KI
+
+def min_requirements(username, password):
+    if len(username) > MAX_USERNAME_LENGTH:
+        return False
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return False
+    if len(username) == 0:
+        return False
+    return True

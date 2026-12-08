@@ -1,5 +1,7 @@
+#Gibt Funktionen für die Erstellung von Benutzern und für die Anmeldung von Benutzern.
+
 import sqlite3
-from auth import check_password, create_secure_hash, ALGO, ITERATIONS
+from auth import check_password, create_secure_hash, ALGO, ITERATIONS, min_requirements
 
 DB_FILE = 'users.db'
 SCHEMA_FILE = 'schema.sql'
@@ -14,6 +16,8 @@ def init_db(db_file=DB_FILE, schema_file=SCHEMA_FILE):
 #KI
  
 def create_user(db, username, password):
+    if min_requirements(username, password) is False:
+        return False
     #KI
     salt, key = create_secure_hash(password)
     try:
@@ -41,7 +45,3 @@ def login(db, username, password):
         return user_id
     return None
     #KI
-
-#if __name__ == "__main__":
-#    db = init_db()
-#    print(create_user(db, "TestUser1", "insecure"))   # True

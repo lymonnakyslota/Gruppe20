@@ -56,6 +56,7 @@ def get_questions_by_category(category):
 
 def get_random_questions():
     fragen = get_questions()
+    
     return random.sample(fragen, 15)
 
 
