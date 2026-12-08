@@ -1,3 +1,6 @@
+#Spiel-Logik für das Quiz-Spiel "Brainbuster"
+
+#Verknüpfung mit der SQLite-Datenbank, um Fragen zu laden und die Punktzahl zu verwalten.
 import sqlite3
 from pathlib import Path
 
@@ -5,11 +8,11 @@ from pathlib import Path
 DB_PFAD = Path(__file__).resolve().parent / "Questions" / "questions.db"
 TABELLENNAME = "questions"  # Falls eure Tabelle anders heißt: hier ändern
 
-
-def fragen_laden():
+#Definition der Funktion zum Laden von Fragen aus der Datenbank. Die Fragen werden zufällig ausgewählt und in einer Liste gespeichert.
+def fragen_laden_aus_db():
     with sqlite3.connect(DB_PFAD) as verbindung:
         verbindung.row_factory = sqlite3.Row
-
+        #Die SQL-Abfrage wählt 20 zufällige Fragen aus der Tabelle aus und gibt sie als Liste von Dictionaries zurück.
         zeilen = verbindung.execute(f"""
             SELECT id, category, question,
                    answer_a, answer_b, answer_c, answer_d,
@@ -20,7 +23,7 @@ def fragen_laden():
         """).fetchall()
 
     fragen = []
-
+#Die Funktion überprüft, ob die richtige Antwort in der Datenbank korrekt angegeben ist (A, B, C oder D). Wenn nicht, wird eine Fehlermeldung ausgegeben. Ansonsten werden die Fragen in einer Liste gespeichert und zurückgegeben.
     for zeile in zeilen:
         buchstabe = zeile["correct_answer"].strip().upper()
 
@@ -28,7 +31,7 @@ def fragen_laden():
             raise ValueError(
                 f"Ungültige richtige Antwort bei Frage {zeile['id']}: {buchstabe}"
             )
-
+        #Die Fragen werden in einer Liste gespeichert, wobei jede Frage ein Dictionary mit den folgenden Schlüsseln enthält: "id", "category", "question", "answers" (Liste der Antwortmöglichkeiten), "correct_index" (Index der richtigen Antwort) und "points" (Punktzahl für die Frage).
         fragen.append({
             "id": zeile["id"],
             "category": zeile["category"],
@@ -45,10 +48,11 @@ def fragen_laden():
 
     return fragen
 
-
+#Die Klasse QuizGame verwaltet den Spielzustand, einschließlich der aktuellen Frage, der Punktzahl und der Anzahl der richtigen Antworten. Sie bietet Methoden zum Abrufen der aktuellen Frage, zum Überprüfen der Antwort und zum Erstellen einer Zusammenfassung des Spiels.
 class QuizGame:
+    #definieren der Attribute für das Quiz-Spiel, einschließlich der Liste der Fragen, des aktuellen Frage-Index, der Punktzahl und der Anzahl der richtigen Antworten.
     def __init__(self):
-        self.fragen = fragen_laden()
+        self.fragen = fragen_laden_aus_db()
         self.frage_index = 0
         self.punkte = 0
         self.richtige_antworten = 0
@@ -64,7 +68,7 @@ class QuizGame:
 
         if frage is None:
             return None
-
+        #Die Methode antwort_pruefen überprüft, ob die ausgewählte Antwort korrekt ist, aktualisiert die Punktzahl und die Anzahl der richtigen Antworten und gibt ein Dictionary mit den Ergebnissen zurück. Wenn alle Fragen beantwortet wurden, wird eine Zusammenfassung des Spiels erstellt.
         richtig = auswahl == frage["correct_index"]
         punkte_dazu = int(frage["points"]) if richtig else 0
         self.punkte += punkte_dazu
@@ -80,11 +84,11 @@ class QuizGame:
             "fertig": fertig,
             "zusammenfassung": self.zusammenfassung() if fertig else None
         }
-
+    #Die Methode zusammenfassung erstellt eine Zusammenfassung des Spiels, einschließlich der Gesamtzahl der Fragen, der Anzahl der beantworteten Fragen, der Anzahl der richtigen Antworten und der Gesamtpunktzahl. Wenn noch Fragen übrig sind, wird None zurückgegeben.
     def zusammenfassung(self):
         if self.aktuelle_frage() is not None:
             return None
-
+        #Die Methode gibt ein Dictionary mit den folgenden Schlüsseln zurück: "fragen" (Gesamtzahl der Fragen), "beantwortet" (Anzahl der beantworteten Fragen), "richtig" (Anzahl der richtigen Antworten) und "punkte" (Gesamtpunktzahl).
         return {
             "fragen": len(self.fragen),
             "beantwortet": self.frage_index,
