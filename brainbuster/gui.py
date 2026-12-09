@@ -8,6 +8,16 @@ import sys
 from game_logic import QuizGame
 from rangliste import format_ranking, get_top, save_score
 
+accounts_ordner = Path(__file__).resolve().parent / "Accounts"
+if str(accounts_ordner) not in sys.path:
+    sys.path.insert(0, str(accounts_ordner))
+from Accounts.datenbank import init_db, create_user, login
+
+account_db = init_db(
+    db_file=str(accounts_ordner / "users.db"),
+    schema_file=str(accounts_ordner / "schema.sql"),
+)
+
 # Das Modul import_questions liegt im Unterordner Questions.
 questions_ordner = Path(__file__).resolve().parent / "Questions"
 if str(questions_ordner) not in sys.path:
@@ -17,6 +27,7 @@ root = tk.Tk()
 root.title("Brainbuster")
 root.geometry("1672x941")
 aktueller_benutzername = ""
+passwort_entry = None
 
 Hintergrund = Path(__file__).resolve().parent / "Assets" / "Hintergrund.png"
 bild1 = tk.PhotoImage(file=str(Hintergrund))
@@ -304,41 +315,71 @@ def Antwort_geklickt(auswahl):
         command=Frage_anzeigen
     ).place(relx=0.5, rely=0.92, anchor="center", width=140)
 
-def Passwort_pruefen(passwort_entry):
+def Passwort_pruefen(passwort_entry, registrieren=False):
+    global aktueller_benutzername
+    benutzername = benutzername_entry.get().strip()
     passwort = passwort_entry.get()
 
-    if passwort == "1234":
+    if registrieren:
+        if create_user(account_db, benutzername, passwort):
+            aktueller_benutzername = benutzername
+            canvas.itemconfig(status_text_id, text="Konto erstellt! Quiz startet...", fill="#4ade80")
+            root.after(1000, Persoenliche_Oberflaeche)
+        else:
+            canvas.itemconfig(
+                status_text_id,
+                text="Registrierung fehlgeschlagen. Benutzername bereits vergeben oder Eingaben ungültig.",
+                fill="#f87171",
+            )
+    elif login(account_db, benutzername, passwort) is not None:
+        aktueller_benutzername = benutzername
         canvas.itemconfig(status_text_id, text="Login erfolgreich! Quiz startet...", fill="#4ade80")
-        delay = 1000  # 1 Sekunde Verzögerung
-        root.after(delay, Persoenliche_Oberflaeche)
+        root.after(1000, Persoenliche_Oberflaeche)
     else:
-        canvas.itemconfig(status_text_id, text="Passwort falsch! Bitte erneut versuchen.", fill="#f87171")
+        canvas.itemconfig(status_text_id, text="Benutzername oder Passwort falsch!", fill="#f87171")
+
+
+def Passwort_eingabe(registrieren=False):
+    global passwort_entry, Button_Passwort
+    if not benutzername_entry.get().strip():
+        canvas.itemconfig(status_text_id, text="Bitte zuerst einen Benutzernamen eingeben.", fill="#f87171")
+        return
+
+    if passwort_entry is not None and passwort_entry.winfo_exists():
+        passwort_entry.destroy()
+    canvas.delete("passwort_label")
+    canvas.create_text(
+        836, 735, text="Passwort:", font=("Arial", 16, "bold"),
+        fill="white", tags="passwort_label"
+    )
+    passwort_entry = tk.Entry(
+        root, show="*", bg="white", fg="black", relief="solid", bd=2,
+        font=("Arial", 14), justify="center"
+    )
+    passwort_entry.place(relx=0.5, rely=0.83, anchor="center", width=260)
+    passwort_entry.focus()
+    Button_Anmelden.place_forget()
+    Button_Registrieren.place_forget()
+    Button_Passwort = tk.Button(
+        root,
+        text="Registrieren" if registrieren else "Einloggen",
+        font=("Arial", 12, "bold"),
+        command=lambda: Passwort_pruefen(passwort_entry, registrieren),
+        width=15,
+    )
+    Button_Passwort.place(relx=0.5, rely=0.89, anchor="center")
 
 def Anmelden():
-    global aktueller_benutzername
-    benutzername = benutzername_entry.get()
-
-    if benutzername == "1234":
-        aktueller_benutzername = benutzername
-        canvas.itemconfig(status_text_id, text="Benutzername korrekt! Passwort eingeben:", fill="#4ade80")
-        benutzername_entry.config(state="disabled")
-
-        # Passwort-Überschrift ebenfalls transparent aufs Bild schreiben
-        canvas.create_text(836, 735, text="Passwort:", font=("Arial", 16, "bold"), fill="white")
-
-        passwort_entry = tk.Entry(root, show="*", bg="white", fg="black", relief="solid", bd=2, font=("Arial", 14), justify="center")
-        passwort_entry.place(relx=0.5, rely=0.83, anchor="center", width=260)
-        passwort_entry.focus()
-
-        Button_Anmelden.place_forget()
-        global Button_Passwort
-        Button_Passwort = tk.Button(root, text="Einloggen", font=("Arial", 12, "bold"), command=lambda: Passwort_pruefen(passwort_entry), width=15)
-        Button_Passwort.place(relx=0.5, rely=0.89, anchor="center")
-    else:
-        canvas.itemconfig(status_text_id, text="Benutzername falsch!", fill="#f87171")
+    Passwort_eingabe(registrieren=False)
 
 Button_Anmelden = tk.Button(root, text="Weiter", font=("Arial", 12, "bold"), command=Anmelden, width=15)
 Button_Anmelden.place(relx=0.5, rely=0.79, anchor="center")
+
+Button_Registrieren = tk.Button(
+    root, text="Registrieren", font=("Arial", 12, "bold"),
+    command=lambda: Passwort_eingabe(registrieren=True), width=15
+)
+Button_Registrieren.place(relx=0.5, rely=0.85, anchor="center")
 
 Button_beenden = tk.Button(root, text="Beenden", font=("Arial", 11), command=root.destroy, width=15)
 Button_beenden.place(relx=0.5, rely=0.95, anchor="center")
