@@ -2,11 +2,16 @@
 
 import tkinter as tk
 from pathlib import Path
+import sys
 
 
 from game_logic import QuizGame
 from rangliste import format_ranking, get_top, save_score
 
+# Das Modul import_questions liegt im Unterordner Questions.
+questions_ordner = Path(__file__).resolve().parent / "Questions"
+if str(questions_ordner) not in sys.path:
+    sys.path.insert(0, str(questions_ordner))
 
 root = tk.Tk()
 root.title("Brainbuster")
@@ -150,6 +155,15 @@ antwort_buttons = []
 
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
+    try:
+        # Neue API-Fragen werden gespeichert; bei fehlender Rückmeldung
+        # startet das Quiz mit den bereits vorhandenen Datenbankfragen.
+        from Questions.import_questions import get_questions_from_api
+
+        get_questions_from_api()
+    except Exception as fehler:
+        print(f"API nicht erreichbar; verwende Datenbankfragen: {fehler}")
+
     spiel = QuizGame()
     aktuelle_frage_nummer = 0
     spiel_gespeichert = False
