@@ -148,7 +148,7 @@ aktuelle_frage_nummer = 0
 spiel_gespeichert = False
 
 def Spiel_starten():
-    global spiel, aktuelle_frage_nummer
+    global spiel, aktuelle_frage_nummer, spiel_gespeichert
     spiel = QuizGame()
     aktuelle_frage_nummer = 0
     spiel_gespeichert = False
@@ -156,7 +156,7 @@ def Spiel_starten():
 
 
 def Frage_anzeigen():
-    global aktuelle_frage_nummer, canvas_bild_id
+    global aktuelle_frage_nummer, canvas_bild_id, spiel_gespeichert
 
     # Alte Widgets entfernen und Hintergrund neu zeichnen
     for widget in root.winfo_children():
@@ -188,7 +188,7 @@ def Frage_anzeigen():
         tk.Button(root, text="Zurück zur Persönlichen Oberfläche", command=Persoenliche_Oberflaeche).place(
             relx=0.5, rely=0.68, anchor="center"
         )
-        tk.Button(root, text="Rangliste", command=lambda: root.Rangliste_oeffnen()).place(
+        tk.Button(root, text="Rangliste", command=Rangliste_oeffnen).place(
             relx=0.5, rely=0.76, anchor="center"
         )
         return
