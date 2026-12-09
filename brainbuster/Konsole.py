@@ -1,0 +1,190 @@
+
+#Hier wird die Konsole für das Brainbuster-Quizspiel implementiert. Sie ermöglicht Benutzern, sich anzumelden, zu registrieren, als Gast zu spielen, Fragen aus verschiedenen Kategorien zu beantworten und ihre Punktzahl in einer Rangliste zu speichern.
+from pathlib import Path
+import random
+import sys
+
+from game_logic import QuizGame
+from rangliste import format_ranking, get_top, save_score
+
+#Hier werden die Pfade zu den relevanten Verzeichnissen und Dateien festgelegt, einschließlich der Basisverzeichnisse für Konten und Fragen. Außerdem wird sichergestellt, dass diese Verzeichnisse im Systempfad enthalten sind, damit die entsprechenden Module importiert werden können.
+BASE_DIR = Path(__file__).resolve().parent
+ACCOUNTS_DIR = BASE_DIR / "Accounts"
+QUESTIONS_DIR = BASE_DIR / "Questions"
+
+# Die Datenbankmodule und der Fragenimport befinden sich in Unterordnern.
+for folder in (BASE_DIR, ACCOUNTS_DIR, QUESTIONS_DIR):
+	if str(folder) not in sys.path:
+		sys.path.insert(0, str(folder))
+
+from Accounts.datenbank import create_user, init_db, login
+
+#Hier wird die Datenbank für Benutzerkonten initialisiert, indem die Funktion `init_db` aus dem Modul `Accounts.datenbank` aufgerufen wird. Die Datenbankdatei und das Schema werden aus den entsprechenden Pfaden geladen.
+account_db = init_db(
+	db_file=str(ACCOUNTS_DIR / "users.db"),
+	schema_file=str(ACCOUNTS_DIR / "schema.sql"),
+)
+
+def show_help():
+	print("\n=== Steuerungshilfe ===")
+	print("h: Diese Hilfe anzeigen")
+	print("In den Menüs: Gib die angezeigte Nummer der Auswahl ein.")
+	print("Beim Quiz: Gib die Nummer der gewünschten Antwort ein.")
+	print("Mit Enter bei 'Weiter mit Enter...' kannst du zur nächsten Frage wechseln.")
+
+#Hier wird die Funktion `authenticate` definiert, die den Benutzer auffordert, sich entweder einzuloggen, ein neues Konto zu erstellen oder als Gast zu spielen. Die Funktion überprüft die Eingaben und gibt den Benutzernamen zurück, wenn die Authentifizierung erfolgreich ist.
+def authenticate():
+	while True:
+		print("\n=== Brainbuster ===\n1. Einloggen\n2. Registrieren\n3. Als Gast spielen")
+		choice = input("Auswahl: ").strip()
+		if choice == "3":
+			return "Gast"
+		if choice not in ("1", "2"):
+			print("Bitte 1, 2 oder 3 eingeben.")
+			continue
+
+		username = input("Benutzername: ").strip()
+		password = input("Passwort: ")
+		if choice == "1":
+			if login(account_db, username, password) is not None:
+				print(f"Willkommen, {username}!")
+				return username
+			print("Benutzername oder Passwort falsch.")
+		elif create_user(account_db, username, password):
+			print(f"Konto erstellt. Willkommen, {username}!")
+			return username
+		else:
+			print("Registrierung fehlgeschlagen: Benutzername vergeben oder Passwort nicht mindestens 8 Zeichen lang.")
+
+#Hier wird die Funktion `show_ranking` definiert, die die Top-Ergebnisse aus der Rangliste abruft und formatiert anzeigt. Wenn noch keine Ergebnisse gespeichert sind, wird eine entsprechende Nachricht ausgegeben.
+def show_ranking():
+	print("\n=== Rangliste ===")
+	print(format_ranking(get_top(10)) or "Noch keine Ergebnisse gespeichert.")
+
+#Hier wird die Funktion `find_question_list` definiert, die in einem `QuizGame`-Objekt nach einer Liste von Fragen sucht, die Kategorien enthalten. Sie gibt den Attributnamen und die gefundenen Kategorien zurück.
+def find_question_list(game):
+	"""Findet in QuizGame die Fragenliste samt eventuell vorhandenen Kategorien."""
+	category_keys = ("category", "category_name", "kategorie")
+	for attribute, questions in vars(game).items():
+		if (isinstance(questions, list) and questions
+				and all(isinstance(question, dict) for question in questions)
+				and any(any(question.get(key) for key in category_keys) for question in questions)):
+			categories = []
+			for question in questions:
+				category = next((question.get(key) for key in category_keys if question.get(key)), None)
+				if category is not None and str(category) not in categories:
+					categories.append(str(category))
+			return attribute, categories
+	return None, []
+
+#Hier wird die Funktion `choose_category` definiert, die es dem Benutzer ermöglicht, eine Kategorie für das Quiz auszuwählen. Der Benutzer kann entweder alle Kategorien auswählen, eine zufällige Kategorie wählen oder eine spezifische Kategorie aus der Liste auswählen. Die ausgewählten Fragen werden dann im `QuizGame`-Objekt gefiltert.
+def choose_category(game):
+	attribute, categories = find_question_list(game)
+	if attribute is None:
+		return
+
+	print("\n=== Kategorie auswählen ===\n0. Alle Kategorien\nr. Zufällige Kategorie")
+	for number, category in enumerate(categories, start=1):
+		print(f"{number}. {category}")
+
+	while True:
+		choice = input("Auswahl: ").strip().lower()
+		if choice == "0":
+			return
+		if choice == "r":
+			if not categories:
+				random.shuffle(getattr(game, attribute))
+				return
+			choice = str(random.randint(1, len(categories)))
+		if choice.isdigit() and 1 <= int(choice) <= len(categories):
+			selected = categories[int(choice) - 1]
+			questions = getattr(game, attribute)
+			filtered = [
+				question for question in questions
+				if str(next((question.get(key) for key in ("category", "category_name", "kategorie")
+							if question.get(key)), "")) == selected
+			]
+			if filtered:
+				setattr(game, attribute, filtered)
+			return
+		print("Ungültige Auswahl.")
+
+
+def correct_answer_index(question, result):
+	fields = ("correct_answer", "correct_index", "richtige_antwort", "korrekte_antwort",
+			  "richtige_antwort_index", "answer", "correct")
+	for source in (question, result):
+		if not isinstance(source, dict):
+			continue
+		for field in fields:
+			value = source.get(field)
+			if value is None or isinstance(value, bool):
+				continue
+			if isinstance(value, int):
+				return value
+			answers = question.get("answers", [])
+			if value in answers:
+				return answers.index(value)
+	return None
+
+
+def play_quiz(username):
+	try:
+		from Questions.import_questions import get_questions_from_api
+		get_questions_from_api()
+	except Exception as error:
+		print(f"API-Fragen nicht geladen ({type(error).__name__}); vorhandene Fragen werden verwendet.")
+
+	game = QuizGame()
+	choose_category(game)
+	question_number = 0
+
+	while True:
+		question = game.aktuelle_frage()
+		if question is None:
+			print(f"\nSpiel beendet! Deine Punkte: {game.punkte}")
+			save_score(username or "Gast", game.punkte)
+			return
+
+		question_number += 1
+		print(f"\nFrage {question_number} | Score: {game.punkte}\n{question['question']}")
+		for number, answer in enumerate(question["answers"], start=1):
+			print(f"  {number}. {answer}")
+
+		while True:
+			choice = input("Deine Antwort (Nummer): ").strip()
+			if choice.isdigit() and 1 <= int(choice) <= len(question["answers"]):
+				selected = int(choice) - 1
+				break
+			print("Bitte eine gültige Antwortnummer eingeben.")
+
+		result = game.antwort_pruefen(selected)
+		if isinstance(result, dict) and result.get("richtig"):
+			print("Richtig!")
+		else:
+			correct = correct_answer_index(question, result)
+			if correct is not None and 0 <= correct < len(question["answers"]):
+				print(f"Falsch. Richtige Antwort: {question['answers'][correct]}")
+			else:
+				print("Falsch!")
+		input("Weiter mit Enter...")
+
+
+def main():
+	username = authenticate()
+	while True:
+		print(f"\n=== Brainbuster — {username} ===\n1. Spiel starten\n2. Rangliste\n3. Beenden")
+		choice = input("Auswahl: ").strip()
+		if choice == "1":
+			play_quiz(username)
+		elif choice == "2":
+			show_ranking()
+		elif choice == "3":
+			print("Auf Wiedersehen!")
+			return
+		else:
+			print("Bitte 1, 2 oder 3 eingeben.")
+
+
+if __name__ == "__main__":
+	main()
