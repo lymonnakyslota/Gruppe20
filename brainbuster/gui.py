@@ -170,29 +170,7 @@ FRAGEN_PRO_RUNDE = 20
 
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
-    try:
-        # Neue API-Fragen werden gespeichert; bei fehlender Rückmeldung
-        # startet das Quiz mit den bereits vorhandenen Datenbankfragen.
-        from Questions.import_questions import get_questions_from_api
-
-        get_questions_from_api()
-    except ModuleNotFoundError as fehler:
-        if fehler.name == "requests":
-            print(
-                "Python-Paket 'requests' fehlt; verwende Datenbankfragen. "
-                "Für API-Fragen installieren: python -m pip install requests"
-            )
-        else:
-            print(
-                f"API-Aktualisierung fehlgeschlagen ({type(fehler).__name__}): "
-                f"{fehler}; verwende Datenbankfragen."
-            )
-    except Exception as fehler:
-        print(
-            f"API-Aktualisierung fehlgeschlagen ({type(fehler).__name__}): "
-            f"{fehler}; verwende Datenbankfragen."
-        )
-
+    # QuizGame lädt Fragen und Kategorien ausschließlich aus der Datenbank.
     spiel = QuizGame()
     aktuelle_frage_nummer = 0
     spiel_gespeichert = False
