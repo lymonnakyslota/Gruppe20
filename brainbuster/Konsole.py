@@ -90,24 +90,51 @@ def choose_category(game):
 	while True:
 		choice = input("Auswahl: ").strip().lower()
 		if choice == "0":
-			return
-		if choice == "r":
-			if not categories:
-				random.shuffle(getattr(game, attribute))
-				return
-			choice = str(random.randint(1, len(categories)))
-		if choice.isdigit() and 1 <= int(choice) <= len(categories):
+			selected = "all"
+		elif choice == "r":
+			selected = random.choice(categories) if categories else "all"
+		elif choice.isdigit() and 1 <= int(choice) <= len(categories):
 			selected = categories[int(choice) - 1]
-			questions = getattr(game, attribute)
-			filtered = [
+		else:
+			print("Ungültige Auswahl.")
+			continue
+
+		questions = getattr(game, attribute)
+		if selected == "all":
+			fragenpool = list(questions)
+		else:
+			fragenpool = [
 				question for question in questions
 				if str(next((question.get(key) for key in ("category", "category_name", "kategorie")
 							if question.get(key)), "")) == selected
 			]
-			if filtered:
-				setattr(game, attribute, filtered)
-			return
-		print("Ungültige Auswahl.")
+
+		# Wie in der GUI: Bis zu 20 Fragen mischen, zuerst aus der gewählten
+		# Kategorie und fehlende Plätze mit Fragen aus allen Kategorien auffüllen.
+		rundenfragen = []
+		gesehen = set()
+		for pool in (fragenpool, questions):
+			stapel = list(pool)
+			random.shuffle(stapel)
+			for frage in stapel:
+				text = frage.get("question")
+				identitaet = (
+					str(text).strip().casefold()
+					if text is not None
+					else str(frage.get("id", repr(frage)))
+				)
+				if identitaet in gesehen:
+					continue
+				gesehen.add(identitaet)
+				rundenfragen.append(frage)
+				if len(rundenfragen) == 20:
+					break
+			if len(rundenfragen) == 20:
+				break
+
+		if rundenfragen:
+			setattr(game, attribute, rundenfragen)
+		return
 
 
 def correct_answer_index(question, result):
