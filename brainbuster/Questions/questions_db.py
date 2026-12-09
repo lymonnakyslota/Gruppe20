@@ -1,11 +1,15 @@
 
 import sqlite3
 import random
+from pathlib import Path
 from questions import questions
+
+# Pfad zur Datenbank festlegen
+DB_FILE = Path(__file__).resolve().parent / "questions.db"
 
 
 def get_questions():
-    verbindung = sqlite3.connect("questions.db")
+    verbindung = sqlite3.connect(DB_FILE)
     cursor = verbindung.cursor()
 
     cursor.execute("""
@@ -46,9 +50,13 @@ def get_questions():
 
 
 def get_questions_by_category(category):
-    verbindung = sqlite3.connect("questions.db")
+    verbindung = sqlite3.connect(DB_FILE)
     cursor = verbindung.cursor()
-    cursor.execute("SELECT * FROM questions WHERE category = ?", (category,))
+
+    cursor.execute(
+        "SELECT * FROM questions WHERE category = ?", (category,)
+    )
+
     fragen = cursor.fetchall()
     verbindung.close()
     return fragen
@@ -56,8 +64,7 @@ def get_questions_by_category(category):
 
 def get_random_questions():
     fragen = get_questions()
-    
-    return random.sample(fragen, 15)
+    return random.sample(fragen, min(10, len(fragen)))
 
 
 if __name__ == "__main__":

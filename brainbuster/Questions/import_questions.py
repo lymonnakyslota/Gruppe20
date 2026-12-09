@@ -2,18 +2,27 @@
 import requests
 import sqlite3
 import random
+from pathlib import Path
+
+# Pfad zur Datenbank festlegen
+DB_FILE = Path(__file__).resolve().parent / "questions.db"
+
 
 def get_questions_from_api():
-    # http://localhost:5000?use_api=true
-    data = requests.get("https://api.opentrivia.de?amount=50").json()
+    data = requests.get(
+        "https://api.opentrivia.de?amount=50"
+    ).json()
 
-    verbindung = sqlite3.connect("questions.db")
+    verbindung = sqlite3.connect(DB_FILE)
     cursor = verbindung.cursor()
 
     results = data.get("results", [])
 
-    for frage in data["results"]:
-        cursor.execute("SELECT id FROM questions WHERE question = ?", (frage["question"],))
+    for frage in results:
+        cursor.execute(
+            "SELECT id FROM questions WHERE question = ?",
+            (frage["question"],)
+        )
 
         if cursor.fetchone():
             continue
@@ -23,7 +32,8 @@ def get_questions_from_api():
 
         cursor.execute("""
         INSERT INTO questions
-        (category, question, answer_a, answer_b, answer_c, answer_d, correct_answer, points)
+        (category, question, answer_a, answer_b, answer_c,
+         answer_d, correct_answer, points)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             frage["category"], frage["question"],
