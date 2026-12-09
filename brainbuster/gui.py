@@ -3,6 +3,7 @@
 import tkinter as tk
 from pathlib import Path
 import sys
+import random
 
 
 from game_logic import QuizGame
@@ -163,6 +164,8 @@ spiel = None
 aktuelle_frage_nummer = 0
 spiel_gespeichert = False
 antwort_buttons = []
+spiel_fragen_attribut = None
+spiel_kategorien = []
 
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
@@ -172,12 +175,92 @@ def Spiel_starten():
         from Questions.import_questions import get_questions_from_api
 
         get_questions_from_api()
+    except ModuleNotFoundError as fehler:
+        if fehler.name == "requests":
+            print(
+                "Python-Paket 'requests' fehlt; verwende Datenbankfragen. "
+                "Für API-Fragen installieren: python -m pip install requests"
+            )
+        else:
+            print(
+                f"API-Aktualisierung fehlgeschlagen ({type(fehler).__name__}): "
+                f"{fehler}; verwende Datenbankfragen."
+            )
     except Exception as fehler:
-        print(f"API nicht erreichbar; verwende Datenbankfragen: {fehler}")
+        print(
+            f"API-Aktualisierung fehlgeschlagen ({type(fehler).__name__}): "
+            f"{fehler}; verwende Datenbankfragen."
+        )
 
     spiel = QuizGame()
     aktuelle_frage_nummer = 0
     spiel_gespeichert = False
+    Kategorie_auswaehlen()
+
+
+def Kategorie_auswaehlen():
+    """Zeigt vor der ersten Frage die Kategorie-Auswahl an."""
+    global canvas_bild_id, spiel_fragen_attribut, spiel_kategorien
+
+    for widget in root.winfo_children():
+        if widget is not canvas:
+            widget.destroy()
+    canvas.delete("all")
+    canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw", tags="hintergrund")
+    canvas.create_text(836, 180, text="Kategorie auswählen", font=("Arial", 28, "bold"), fill="white")
+
+    spiel_fragen_attribut = None
+    spiel_kategorien = []
+    kategorieschluessel = ("category", "category_name", "kategorie")
+    fragen = None
+    for attribut, wert in vars(spiel).items():
+        if isinstance(wert, list) and wert and all(isinstance(frage, dict) for frage in wert):
+            if any(any(frage.get(key) for key in kategorieschluessel) for frage in wert):
+                fragen = wert
+                spiel_fragen_attribut = attribut
+                break
+
+    if fragen is not None:
+        for frage in fragen:
+            kategorie = next((frage.get(key) for key in kategorieschluessel if frage.get(key)), None)
+            if kategorie is not None and str(kategorie) not in spiel_kategorien:
+                spiel_kategorien.append(str(kategorie))
+
+    tk.Button(root, text="Random", width=24, command=lambda: Kategorie_starten("random")).place(
+        relx=0.5, rely=0.34, anchor="center"
+    )
+    tk.Button(root, text="Alle Kategorien", width=24, command=lambda: Kategorie_starten("all")).place(
+        relx=0.5, rely=0.42, anchor="center"
+    )
+    for nummer, kategorie in enumerate(spiel_kategorien):
+        tk.Button(root, text=kategorie, width=24,
+                  command=lambda auswahl=kategorie: Kategorie_starten(auswahl)).place(
+            relx=0.5, rely=0.50 + nummer * 0.07, anchor="center"
+        )
+    tk.Button(root, text="Zurück", width=24, command=Persoenliche_Oberflaeche).place(
+        relx=0.5, rely=0.92, anchor="center"
+    )
+
+
+def Kategorie_starten(auswahl):
+    global aktuelle_frage_nummer
+    fragen = getattr(spiel, spiel_fragen_attribut, None) if spiel_fragen_attribut else None
+    if isinstance(fragen, list) and fragen:
+        if auswahl == "random":
+            if spiel_kategorien:
+                auswahl = random.choice(spiel_kategorien)
+            else:
+                random.shuffle(fragen)
+                auswahl = "all"
+        if auswahl != "all":
+            schluessel = ("category", "category_name", "kategorie")
+            gefiltert = [
+                frage for frage in fragen
+                if str(next((frage.get(key) for key in schluessel if frage.get(key)), "")) == auswahl
+            ]
+            if gefiltert:
+                setattr(spiel, spiel_fragen_attribut, gefiltert)
+    aktuelle_frage_nummer = 0
     Frage_anzeigen()
 
 
