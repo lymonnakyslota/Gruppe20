@@ -146,6 +146,7 @@ def Persoenliche_Oberflaeche():
 spiel = None
 aktuelle_frage_nummer = 0
 spiel_gespeichert = False
+antwort_buttons = []
 
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
@@ -156,7 +157,7 @@ def Spiel_starten():
 
 
 def Frage_anzeigen():
-    global aktuelle_frage_nummer, canvas_bild_id, spiel_gespeichert
+    global aktuelle_frage_nummer, canvas_bild_id, spiel_gespeichert, antwort_buttons
 
     # Alte Widgets entfernen und Hintergrund neu zeichnen
     for widget in root.winfo_children():
@@ -165,6 +166,7 @@ def Frage_anzeigen():
 
     canvas.delete("all")
     canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw", tags="hintergrund")
+    antwort_buttons = []
 
     frage = spiel.aktuelle_frage()
 
@@ -222,24 +224,71 @@ def Frage_anzeigen():
             anchor="center",
             width=300
         )
+        antwort_buttons.append(button)
 
 
 def Antwort_geklickt(auswahl):
+    # Antwort_pruefen kann die aktuelle Frage bereits weiterschalten (oder am
+    # Spielende auf None setzen). Die Frage daher vorher sichern.
+    frage = spiel.aktuelle_frage()
+    if frage is None:
+        return
+
     ergebnis = spiel.antwort_pruefen(auswahl)
 
-    if ergebnis is None:
+    if not isinstance(ergebnis, dict):
         return
+
+    richtige_antwort = None
+    # Zuerst die Frage durchsuchen: Ergebnis-Dictionaries enthalten teils
+    # "correct" als booleschen Status und nicht als Antwort.
+    for quelle, schluessel_liste in (
+        (frage, ("correct_answer", "correct_index", "richtige_antwort",
+                "korrekte_antwort", "richtige_antwort_index", "answer", "correct")),
+        (ergebnis, ("correct_answer", "correct_index", "richtige_antwort",
+                    "korrekte_antwort", "richtige_antwort_index")),
+    ):
+        if not isinstance(quelle, dict):
+            continue
+        for schluessel in schluessel_liste:
+            wert = quelle.get(schluessel)
+            if wert is not None and not isinstance(wert, bool):
+                richtige_antwort = wert
+                break
+        if richtige_antwort is not None:
+            break
+
+    if isinstance(richtige_antwort, int) and not isinstance(richtige_antwort, bool):
+        richtige_nummer = richtige_antwort
+    elif richtige_antwort in frage.get("answers", []):
+        richtige_nummer = frage["answers"].index(richtige_antwort)
+    else:
+        richtige_nummer = None
+
+    for nummer, button in enumerate(antwort_buttons):
+        button.config(state="disabled")
+        if ergebnis["richtig"] and nummer == auswahl:
+            button.config(bg="#4ade80", activebackground="#4ade80")
+        elif not ergebnis["richtig"] and nummer == auswahl:
+            button.config(bg="#f87171", activebackground="#f87171")
+        elif not ergebnis["richtig"] and nummer == richtige_nummer:
+            button.config(bg="#4ade80", activebackground="#4ade80")
 
     meldung = "Richtig!" if ergebnis["richtig"] else "Falsch!"
 
     canvas.create_text(
-        836, 740,
+        836, 820,
         text=meldung,
         font=("Arial", 18, "bold"),
-        fill="white"
+        fill="#4ade80" if ergebnis["richtig"] else "#f87171"
     )
 
-    root.after(700, Frage_anzeigen)
+    tk.Button(
+        root,
+        text="Weiter",
+        font=("Arial", 12, "bold"),
+        command=Frage_anzeigen
+    ).place(relx=0.5, rely=0.92, anchor="center", width=140)
 
 def Passwort_pruefen(passwort_entry):
     passwort = passwort_entry.get()
