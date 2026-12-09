@@ -10,7 +10,7 @@ DB_FILE = Path(__file__).resolve().parent / "questions.db"
 
 def get_questions_from_api():
     data = requests.get(
-        "https://api.opentrivia.de?amount=500"
+        "https://api.opentrivia.de?amount=50"
     ).json()
 
     verbindung = sqlite3.connect(DB_FILE)
