@@ -166,6 +166,7 @@ spiel_gespeichert = False
 antwort_buttons = []
 spiel_fragen_attribut = None
 spiel_kategorien = []
+FRAGEN_PRO_RUNDE = 20
 
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
@@ -246,20 +247,46 @@ def Kategorie_starten(auswahl):
     global aktuelle_frage_nummer
     fragen = getattr(spiel, spiel_fragen_attribut, None) if spiel_fragen_attribut else None
     if isinstance(fragen, list) and fragen:
+        alle_fragen = list(fragen)
+        fragenpool = list(alle_fragen)
         if auswahl == "random":
             if spiel_kategorien:
                 auswahl = random.choice(spiel_kategorien)
             else:
-                random.shuffle(fragen)
                 auswahl = "all"
         if auswahl != "all":
             schluessel = ("category", "category_name", "kategorie")
             gefiltert = [
-                frage for frage in fragen
+                frage for frage in alle_fragen
                 if str(next((frage.get(key) for key in schluessel if frage.get(key)), "")) == auswahl
             ]
             if gefiltert:
-                setattr(spiel, spiel_fragen_attribut, gefiltert)
+                fragenpool = gefiltert
+
+        # Kategorie-Fragen zuerst verwenden und fehlende Plätze mit Fragen
+        # aus allen Kategorien auffüllen, ohne Fragen zu wiederholen.
+        rundenfragen = []
+        gesehen = set()
+        for pool in (fragenpool, alle_fragen):
+            stapel = list(pool)
+            random.shuffle(stapel)
+            for frage in stapel:
+                text = frage.get("question")
+                identitaet = (
+                    str(text).strip().casefold()
+                    if text is not None
+                    else str(frage.get("id", repr(frage)))
+                )
+                if identitaet in gesehen:
+                    continue
+                gesehen.add(identitaet)
+                rundenfragen.append(frage)
+                if len(rundenfragen) == FRAGEN_PRO_RUNDE:
+                    break
+            if len(rundenfragen) == FRAGEN_PRO_RUNDE:
+                break
+        if rundenfragen:
+            setattr(spiel, spiel_fragen_attribut, rundenfragen)
     aktuelle_frage_nummer = 0
     Frage_anzeigen()
 
@@ -306,7 +333,7 @@ def Frage_anzeigen():
     aktuelle_frage_nummer += 1
     canvas.create_text(
         836, 70,
-        text=f"Frage {aktuelle_frage_nummer} von 20    |    Score: {spiel.punkte}",
+        text=f"Frage {aktuelle_frage_nummer} von {FRAGEN_PRO_RUNDE}    |    Score: {spiel.punkte}",
         font=("Arial", 18, "bold"),
         fill="white"
     )
