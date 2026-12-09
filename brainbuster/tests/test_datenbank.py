@@ -16,11 +16,15 @@ verzeichnis sucht (und in der CI auf Ubuntu nicht fündig würde).
 import os
 import sys
 
+import pytest #Maxi
+
 # Accounts/-Ordner importierbar machen: datenbank.py importiert `auth` flach.
 ACCOUNTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Accounts")
 sys.path.insert(0, ACCOUNTS)
 
 from datenbank import init_db, create_user, login
+
+pytestmark = pytest.mark.integration  #Maxi
 
 SCHEMA = os.path.join(ACCOUNTS, "schema.sql")
 
@@ -40,7 +44,7 @@ def test_create_user_legt_benutzer_an(tmp_path):
 def test_create_user_doppelt_wird_abgelehnt(tmp_path):
     db = _db(tmp_path)
     create_user(db, "TestUser1", "Insecure")
-    assert create_user(db, "TestUser1", "Anderes") is False
+    assert create_user(db, "TestUser1", "Anderes123") is False
 
 
 # 3: login() liefert bei richtigem Passwort die Benutzer-ID.
@@ -85,3 +89,8 @@ def test_passwort_nicht_im_klartext(tmp_path):
         assert "Insecure" not in gespeichert
     # Zusätzlich: Der Hash ist lang genug, um ein echter Hash zu sein.
     assert len(gespeichert) >= 32
+
+# 8: create_user() lehnt ein zu kurzes Passwort ab (Eingabeprüfung).  #KI
+def test_create_user_zu_kurzes_passwort(tmp_path):
+    db = _db(tmp_path)
+    assert create_user(db, "TestUser1", "kurz") is False
