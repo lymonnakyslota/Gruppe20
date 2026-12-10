@@ -14,7 +14,7 @@ import pytest
 # brainbuster/-Ordner importierbar machen (Tests liegen in brainbuster/tests/).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from rangliste import save_score, get_top, format_ranking
+from rangliste import save_score, get_top, format_ranking, _auszeichnung
 
 
 # 1: save_score() legt einen Eintrag an und gibt True zurück.
@@ -36,7 +36,41 @@ def test_get_top_sortiert_absteigend(tmp_path):
 # 3: format_ranking() zeigt Gleichstände als Wettkampf-Ranking (1, 1, 3).
 def test_format_ranking_wettkampf():
     zeilen = [("Anna", 100), ("Clara", 100), ("Ben", 80)]
-    erwartet = "1. Anna: 100 Punkte\n1. Clara: 100 Punkte\n3. Ben: 80 Punkte\n"
+    erwartet = (
+        "\u265b 1. Anna: 100 Punkte\n"
+        "\u265b 1. Clara: 100 Punkte\n"
+        "3. Ben: 80 Punkte\n"
+    )
+    assert format_ranking(zeilen) == erwartet
+
+
+# 3a: Die Krone hängt am Platz, nicht an der Zeile.
+def test_auszeichnung_nur_platz_eins():
+    assert _auszeichnung(1) == "\u265b"
+    assert _auszeichnung(2) == ""
+    assert _auszeichnung(4) == ""
+    assert _auszeichnung(0) == ""
+
+
+# 3b: Gleichstand auf Platz 1 bedeutet zwei Kronen (Wettkampf-Ranking 1, 1, 3).
+def test_format_ranking_gleichstand_beide_krone():
+    zeilen = [("Anna", 100), ("Clara", 100), ("Ben", 80)]
+    assert format_ranking(zeilen).count("\u265b") == 2
+
+
+# 3c: Ab Platz 2 steht kein Symbol vor der Nummer.
+def test_format_ranking_ohne_krone_ab_platz_zwei():
+    zeilen = [("Anna", 100), ("Ben", 90)]
+    assert format_ranking(zeilen).splitlines()[1] == "2. Ben: 90 Punkte"
+
+
+# 3d: Umlaute und Gleichstand zusammen: sortiert nach Grundbuchstaben, beide mit Krone.
+def test_format_ranking_umlaute_mit_krone():
+    zeilen = [("\u00c4rger", 90), ("\u00d6l", 90)]
+    erwartet = (
+        "\u265b 1. \u00c4rger: 90 Punkte\n"
+        "\u265b 1. \u00d6l: 90 Punkte\n"
+    )
     assert format_ranking(zeilen) == erwartet
 
 

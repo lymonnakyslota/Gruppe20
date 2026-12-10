@@ -84,8 +84,24 @@ def get_top(limit=10, db_file=DB_FILE):
     return rows[:limit]
 
 
+_AUSZEICHNUNG = {1: "\u265b"}  # Krone fuer Platz 1
+
+
+def _auszeichnung(platz):
+    """Liefert das Symbol fuer einen Platz, sonst einen Leerstring.
+
+    Salem: Die Auszeichnung haengt am Wettkampf-Platz, nicht an der Zeile.
+    Bei Gleichstand (1, 1, 3) bekommen also beide Erstplatzierten die Krone.
+    """
+    return _AUSZEICHNUNG.get(platz, "")
+
+
 def format_ranking(rows):
-    """Formatiert die Rangliste als Text mit Wettkampf-Ranking (1, 1, 3)."""
+    """Formatiert die Rangliste als Text mit Wettkampf-Ranking (1, 1, 3).
+
+    Platz 1 erhaelt eine Krone als Praefix. Das Symbol steht nur in dieser
+    Funktion, damit GUI und Konsole dieselbe Ausgabe zeigen.
+    """
     output = ""
     previous_score = None
     previous_place = 0
@@ -94,7 +110,9 @@ def format_ranking(rows):
             place = previous_place
         else:
             place = i
-        output += f"{place}. {username}: {score} Punkte\n"
+        zeichen = _auszeichnung(place)
+        prefix = f"{zeichen} " if zeichen else ""
+        output += f"{prefix}{place}. {username}: {score} Punkte\n"
         previous_score, previous_place = score, place
     return output
 
