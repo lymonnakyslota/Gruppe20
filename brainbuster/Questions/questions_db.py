@@ -145,24 +145,16 @@ def fix_categories():
 
     print("Kategorien wurden zusammengeführt!")
 
-
+# Datenbankübersicht anzeigen
 if __name__ == "__main__":
+    fragen = get_questions()
+    kategorien = get_all_categories()
 
-    print("Alle Fragen:", len(get_questions()))
+    print(f"\nGesamtzahl der Fragen: {len(fragen)}")
+    print(f"Anzahl der Kategorien: {len(kategorien)}")
 
-    print("\nAlle Kategorien:")
+    print("\nFragen pro Kategorie:")
 
-    for category, amount in get_all_categories():
-        print(f"{category}: {amount} Fragen")
+    for kategorie, anzahl in kategorien:
+        print(f"{kategorie}: {anzahl} Fragen")
 
-    print("\nTest der zufälligen Fragen:")
-
-    print(
-        "20 IT-Fragen:",
-        len(get_random_questions_by_category("IT", 20))
-    )
-
-    print(
-        "20 Mathematik-Fragen:",
-        len(get_random_questions_by_category("Mathematik", 20))
-    )
