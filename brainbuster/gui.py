@@ -286,25 +286,44 @@ def Frage_anzeigen():
     if frage is None:
 
                 # Salem: Punktzahl am Spielende speichern, damit die Rangliste sie findet
+        spieler = aktueller_benutzername or "Gast"
         if not spiel_gespeichert:
-            save_score(aktueller_benutzername or "Gast", spiel.punkte)
+            save_score(spieler, spiel.punkte)
             spiel_gespeichert = True
 
+        # P4.3 (Must): Rangliste direkt am Spielende anzeigen, nicht nur per Button.
+        alle = get_top(1000)
+        platz = 1 + sum(1 for _, punkte in alle if punkte > spiel.punkte)
+        neuer_rekord = platz == 1
+
         canvas.create_text(
-            836, 450,
+            836, 200,
             text=f"Spiel beendet! Deine Punkte: {spiel.punkte}",
             font=("Arial", 24, "bold"),
             fill="white"
         )
 
+        canvas.create_text(
+            836, 250,
+            text=f"Platz {platz} von {len(alle)}" + ("  ·  Neuer Rekord!" if neuer_rekord else ""),
+            font=("Arial", 15, "bold"),
+            fill="#4ade80" if neuer_rekord else "#f5c542"
+        )
+
+        canvas.create_text(
+            836, 290,
+            text=format_ranking(alle[:10]),
+            font=("Arial", 14),
+            fill="white",
+            justify="left",
+            anchor="n"
+        )
+
         tk.Button(root, text="Nächste Runde", command=Spiel_starten).place(
-            relx=0.5, rely=0.60, anchor="center"
+            relx=0.5, rely=0.66, anchor="center"
         )
         tk.Button(root, text="Zurück zur Persönlichen Oberfläche", command=Persoenliche_Oberflaeche).place(
-            relx=0.5, rely=0.68, anchor="center"
-        )
-        tk.Button(root, text="Rangliste", command=Rangliste_oeffnen).place(
-            relx=0.5, rely=0.76, anchor="center"
+            relx=0.5, rely=0.74, anchor="center"
         )
         return
 

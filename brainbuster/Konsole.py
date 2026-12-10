@@ -171,6 +171,7 @@ def play_quiz(username):
 		if question is None:
 			print(f"\nSpiel beendet! Deine Punkte: {game.punkte}")
 			save_score(username or "Gast", game.punkte)
+			show_ranking()
 			return
 
 		question_number += 1
