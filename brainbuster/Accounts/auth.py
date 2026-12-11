@@ -9,7 +9,7 @@ import hmac
 #KI
 
 ALGO = "sha256"
-ITERATIONS = 2_100_000  #https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+ITERATIONS = 2_100_000  #https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html, https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#using-work-factors
 MIN_PASSWORD_LENGTH = 8
 MAX_USERNAME_LENGTH = 20
 
