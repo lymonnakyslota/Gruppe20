@@ -5,7 +5,7 @@ import random
 import sys
 import time
 
-from game_logic import QuizGame
+from game_logic import QuizGame, kategorien_laden_aus_db
 from rangliste import format_ranking, get_top, save_score
 
 #Hier werden die Pfade zu den relevanten Verzeichnissen und Dateien festgelegt, einschließlich der Basisverzeichnisse für Konten und Fragen. Außerdem wird sichergestellt, dass diese Verzeichnisse im Systempfad enthalten sind, damit die entsprechenden Module importiert werden können.
@@ -80,8 +80,13 @@ def find_question_list(game):
 
 #Hier wird die Funktion `choose_category` definiert, die es dem Benutzer ermöglicht, eine Kategorie für das Quiz auszuwählen. Der Benutzer kann entweder alle Kategorien auswählen, eine zufällige Kategorie wählen oder eine spezifische Kategorie aus der Liste auswählen. Die ausgewählten Fragen werden dann im `QuizGame`-Objekt gefiltert.
 def choose_category(game):
-	attribute, categories = find_question_list(game)
+	attribute, loaded_categories = find_question_list(game)
+	# Die Start-Fragenliste stammt eventuell nur aus einer zufälligen Kategorie.
+	# Für die Auswahl die Kategorien daher vollständig aus der Datenbank holen.
+	categories = kategorien_laden_aus_db() or loaded_categories
 	if attribute is None:
+		attribute = "fragen" if hasattr(game, "fragen") else None
+	if attribute is None or not categories:
 		return
 
 	print("\n=== Kategorie auswählen ===\n0. Alle Kategorien\nr. Zufällige Kategorie")
@@ -100,15 +105,16 @@ def choose_category(game):
 			print("Ungültige Auswahl.")
 			continue
 
-		questions = getattr(game, attribute)
 		if selected == "all":
+			questions = []
+			for category in categories:
+				category_game = QuizGame(kategorie=category)
+				questions.extend(getattr(category_game, attribute, []))
 			fragenpool = list(questions)
 		else:
-			fragenpool = [
-				question for question in questions
-				if str(next((question.get(key) for key in ("category", "category_name", "kategorie")
-							if question.get(key)), "")) == selected
-			]
+			category_game = QuizGame(kategorie=selected)
+			fragenpool = list(getattr(category_game, attribute, []))
+			questions = fragenpool
 
 		# Wie in der GUI: Bis zu 20 Fragen mischen, zuerst aus der gewählten
 		# Kategorie und fehlende Plätze mit Fragen aus allen Kategorien auffüllen.
