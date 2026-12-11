@@ -3,6 +3,7 @@
 from pathlib import Path
 import random
 import sys
+import time
 
 from game_logic import QuizGame
 from rangliste import format_ranking, get_top, save_score
@@ -179,16 +180,20 @@ def play_quiz(username):
 		for number, answer in enumerate(question["answers"], start=1):
 			print(f"  {number}. {answer}")
 
+		answer_start = time.monotonic()
 		while True:
 			choice = input("Deine Antwort (Nummer): ").strip()
 			if choice.isdigit() and 1 <= int(choice) <= len(question["answers"]):
 				selected = int(choice) - 1
+				answer_time = time.monotonic() - answer_start
 				break
 			print("Bitte eine gültige Antwortnummer eingeben.")
 
-		result = game.antwort_pruefen(selected)
+		result = game.antwort_pruefen(selected, antwortzeit=answer_time)
 		if isinstance(result, dict) and result.get("richtig"):
 			print("Richtig!")
+			if result.get("zeitbonus", 0):
+				print(f"Zeitbonus: +{result['zeitbonus']} Punkte")
 		else:
 			correct = correct_answer_index(question, result)
 			if correct is not None and 0 <= correct < len(question["answers"]):

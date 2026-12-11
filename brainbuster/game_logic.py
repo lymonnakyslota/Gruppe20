@@ -63,14 +63,27 @@ class QuizGame:
 
         return self.fragen[self.frage_index]
 
-    def antwort_pruefen(self, auswahl):
+    def antwort_pruefen(self, auswahl, antwortzeit=None):
         frage = self.aktuelle_frage()
 
         if frage is None:
             return None
         #Die Methode antwort_pruefen überprüft, ob die ausgewählte Antwort korrekt ist, aktualisiert die Punktzahl und die Anzahl der richtigen Antworten und gibt ein Dictionary mit den Ergebnissen zurück. Wenn alle Fragen beantwortet wurden, wird eine Zusammenfassung des Spiels erstellt.
         richtig = auswahl == frage["correct_index"]
-        punkte_dazu = int(frage["points"]) if richtig else 0
+        grundpunkte = int(frage["points"]) if richtig else 0
+        zeitbonus = 0
+        if richtig and antwortzeit is not None:
+            if antwortzeit < 5:
+                bonus_prozent = 1.0
+            elif antwortzeit < 10:
+                bonus_prozent = 0.5
+            elif antwortzeit < 15:
+                bonus_prozent = 0.25
+            else:
+                bonus_prozent = 0
+            zeitbonus = int(grundpunkte * bonus_prozent)
+
+        punkte_dazu = grundpunkte + zeitbonus
         self.punkte += punkte_dazu
         if richtig:
             self.richtige_antworten += 1
@@ -80,6 +93,7 @@ class QuizGame:
         return {
             "richtig": richtig,
             "punkte_dazu": punkte_dazu,
+            "zeitbonus": zeitbonus,
             "punkte": self.punkte,
             "fertig": fertig,
             "zusammenfassung": self.zusammenfassung() if fertig else None

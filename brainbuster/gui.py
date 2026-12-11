@@ -4,6 +4,7 @@ import tkinter as tk
 from pathlib import Path
 import sys
 import random
+import time
 
 
 from game_logic import QuizGame
@@ -29,6 +30,8 @@ root.title("Brainbuster")
 root.geometry("1672x941")
 aktueller_benutzername = ""
 passwort_entry = None
+letzter_score = None
+letzter_score_spieler = None
 
 Hintergrund = Path(__file__).resolve().parent / "Assets" / "Hintergrund.png"
 bild1 = tk.PhotoImage(file=str(Hintergrund))
@@ -118,6 +121,17 @@ def Rangliste_oeffnen():
         justify="left"
     )
 
+    if (
+        letzter_score is not None
+        and _name_key(letzter_score_spieler) == _name_key(aktueller_benutzername)
+    ):
+        canvas.create_text(
+            836, 740,
+            text=f"Dein zuletzt gespielter Score: {letzter_score}",
+            font=("Arial", 16, "bold"),
+            fill="#4ade80",
+        )
+
     tk.Button(
         root, text="Zurück",
         command=Persoenliche_Oberflaeche
@@ -167,6 +181,18 @@ antwort_buttons = []
 spiel_fragen_attribut = None
 spiel_kategorien = []
 FRAGEN_PRO_RUNDE = 20
+frage_startzeit = None
+timer_after_id = None
+timer_text_id = None
+
+
+def Timer_aktualisieren():
+    global timer_after_id
+    if frage_startzeit is None or timer_text_id is None:
+        return
+    vergangen = int(time.monotonic() - frage_startzeit)
+    canvas.itemconfig(timer_text_id, text=f"Zeit: {vergangen} s")
+    timer_after_id = root.after(200, Timer_aktualisieren)
 
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
@@ -271,6 +297,14 @@ def Kategorie_starten(auswahl):
 
 def Frage_anzeigen():
     global aktuelle_frage_nummer, canvas_bild_id, spiel_gespeichert, antwort_buttons
+    global frage_startzeit, timer_after_id, timer_text_id
+    global letzter_score, letzter_score_spieler
+
+    if timer_after_id is not None:
+        root.after_cancel(timer_after_id)
+        timer_after_id = None
+    frage_startzeit = None
+    timer_text_id = None
 
     # Alte Widgets entfernen und Hintergrund neu zeichnen
     for widget in root.winfo_children():
@@ -290,6 +324,8 @@ def Frage_anzeigen():
         if not spiel_gespeichert:
             save_score(spieler, spiel.punkte)
             spiel_gespeichert = True
+        letzter_score = spiel.punkte
+        letzter_score_spieler = spieler
 
         # P4.3 (Must): Rangliste direkt am Spielende anzeigen, nicht nur per Button.
         # Salem: Platz am Bestwert des Spielers messen, nicht am letzten Lauf -
@@ -341,9 +377,14 @@ def Frage_anzeigen():
         font=("Arial", 18, "bold"),
         fill="white"
     )
+    timer_text_id = canvas.create_text(
+        836, 110, text="Zeit: 0 s", font=("Arial", 15, "bold"), fill="white"
+    )
+    frage_startzeit = time.monotonic()
+    Timer_aktualisieren()
 
     canvas.create_text(
-        836, 420,
+        836, 350,
         text=frage["question"],
         font=("Arial", 20, "bold"),
         fill="white",
@@ -359,7 +400,7 @@ def Frage_anzeigen():
         )
         button.place(
             relx=0.5,
-            rely=0.60 + nummer * 0.07,
+            rely=0.55 + nummer * 0.07,
             anchor="center",
             width=300
         )
@@ -367,13 +408,18 @@ def Frage_anzeigen():
 
 
 def Antwort_geklickt(auswahl):
+    global timer_after_id
     # Antwort_pruefen kann die aktuelle Frage bereits weiterschalten (oder am
     # Spielende auf None setzen). Die Frage daher vorher sichern.
     frage = spiel.aktuelle_frage()
     if frage is None:
         return
 
-    ergebnis = spiel.antwort_pruefen(auswahl)
+    antwortzeit = time.monotonic() - frage_startzeit if frage_startzeit is not None else 0
+    if timer_after_id is not None:
+        root.after_cancel(timer_after_id)
+        timer_after_id = None
+    ergebnis = spiel.antwort_pruefen(auswahl, antwortzeit=antwortzeit)
 
     if not isinstance(ergebnis, dict):
         return
@@ -416,11 +462,29 @@ def Antwort_geklickt(auswahl):
     meldung = "Richtig!" if ergebnis["richtig"] else "Falsch!"
 
     canvas.create_text(
-        836, 820,
+        836, 770,
         text=meldung,
         font=("Arial", 18, "bold"),
         fill="#4ade80" if ergebnis["richtig"] else "#f87171"
     )
+
+    grundpunkte = ergebnis.get("punkte_dazu", 0) - ergebnis.get("zeitbonus", 0)
+    bonus = ergebnis.get("zeitbonus", 0)
+    if bonus:
+        punkte_text = f"{grundpunkte} + {bonus} Bonus = {grundpunkte + bonus} Punkte"
+        canvas.create_text(
+            836, 800,
+            text=punkte_text,
+            font=("Arial", 16, "bold"),
+            fill="#f5c542"
+        )
+    else:
+        canvas.create_text(
+            836, 800,
+            text=f"{grundpunkte} Punkte",
+            font=("Arial", 16, "bold"),
+            fill="white"
+        )
 
     tk.Button(
         root,
