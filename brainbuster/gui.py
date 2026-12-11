@@ -1,5 +1,6 @@
 
 
+# Programmbibliotheken für Fenster, Dateien, Zufall und Zeitmessung.
 import tkinter as tk
 from pathlib import Path
 import sys
@@ -7,14 +8,17 @@ import random
 import time
 
 
+# Klassen und Hilfsfunktionen für das Quiz sowie die Rangliste.
 from game_logic import QuizGame, kategorien_laden_aus_db
 from rangliste import format_ranking, get_top, save_score, _name_key
 
+# Pfade zu Accounts, Datenbank und Fragen werden für spätere Zugriffe festgelegt.
 accounts_ordner = Path(__file__).resolve().parent / "Accounts"
 if str(accounts_ordner) not in sys.path:
     sys.path.insert(0, str(accounts_ordner))
 from Accounts.datenbank import init_db, create_user, login
 
+# Datenbankverbindung wird beim Programmstart initialisiert.
 account_db = init_db(
     db_file=str(accounts_ordner / "users.db"),
     schema_file=str(accounts_ordner / "schema.sql"),
@@ -25,6 +29,7 @@ questions_ordner = Path(__file__).resolve().parent / "Questions"
 if str(questions_ordner) not in sys.path:
     sys.path.insert(0, str(questions_ordner))
 
+# Hauptfenster und globale Benutzer-, Score- und Eingabevariablen werden erstellt.
 root = tk.Tk()
 root.title("Brainbuster")
 root.geometry("1672x941")
@@ -33,6 +38,7 @@ passwort_entry = None
 letzter_score = None
 letzter_score_spieler = None
 
+# Hintergrundbild wird geladen und auf einem Canvas als Grundlage angezeigt.
 Hintergrund = Path(__file__).resolve().parent / "Assets" / "Hintergrund.png"
 bild1 = tk.PhotoImage(file=str(Hintergrund))
 
@@ -43,6 +49,7 @@ canvas_bild_id = canvas.create_image(0, 0, image=bild1, anchor="nw")
 letzte_canvas_groesse = (1672, 941)
 
 
+# Zeichnet den Hintergrund auf dem Canvas oder aktualisiert das vorhandene Bild.
 def Hintergrund_zeichnen():
     global canvas_bild_id
     hintergrund_ids = canvas.find_withtag("hintergrund")
@@ -57,6 +64,7 @@ def Hintergrund_zeichnen():
     canvas.tag_lower(canvas_bild_id)
 
 
+# Passt beim Ändern der Fenstergröße alle Canvas-Elemente proportional an.
 def Fenster_groesse_geaendert(event):
     global letzte_canvas_groesse
     breite, hoehe = event.width, event.height
@@ -87,8 +95,10 @@ def Fenster_groesse_geaendert(event):
     Hintergrund_zeichnen()
 
 
+# Verbindet Größenänderungen des Fensters mit der Anpassungsfunktion.
 canvas.bind("<Configure>", Fenster_groesse_geaendert)
 
+# Oberfläche für die Anmeldung: Benutzername, Status und Eingabefeld anzeigen.
 # 2. Text völlig transparent direkt aufs Bild schreiben (ohne Kasten!)
 canvas.create_text(836, 590, text="Benutzername:", font=("Arial", 16, "bold"), fill="white")
 
@@ -99,6 +109,7 @@ benutzername_entry = tk.Entry(root, bg="white", fg="black", relief="solid", bd=2
 benutzername_entry.place(relx=0.5, rely=0.68, anchor="center", width=260)
 benutzername_entry.focus()
 
+# Öffnet die Top-10-Rangliste und zeigt optional den letzten eigenen Score an.
 def Rangliste_oeffnen():
     """Zeigt die Top-10-Rangliste auf dem Canvas an."""
     # Salem
@@ -150,6 +161,7 @@ def Rangliste_oeffnen():
         command=Persoenliche_Oberflaeche
     ).place(relx=0.5, rely=0.88, anchor="center")
 
+# Zeigt nach erfolgreicher Anmeldung die persönliche Hauptoberfläche mit Menüs.
 def Persoenliche_Oberflaeche():
     global canvas_bild_id
     # Anmeldefelder und bisherige Buttons entfernen
@@ -187,6 +199,7 @@ def Persoenliche_Oberflaeche():
     Button_Ausloggen.place(relx=0.5, rely=0.78, anchor="center")
         
 
+# Globale Spiel-, Runden-, Kategorien- und Timerdaten verwalten den Quizablauf.
 spiel = None
 aktuelle_frage_nummer = 0
 spiel_gespeichert = False
@@ -199,6 +212,7 @@ timer_after_id = None
 timer_text_id = None
 
 
+# Aktualisiert die angezeigte Antwortzeit während einer laufenden Frage.
 def Timer_aktualisieren():
     global timer_after_id
     if frage_startzeit is None or timer_text_id is None:
@@ -207,6 +221,7 @@ def Timer_aktualisieren():
     canvas.itemconfig(timer_text_id, text=f"Zeit: {vergangen} s")
     timer_after_id = root.after(200, Timer_aktualisieren)
 
+# Startet eine neue Spielrunde und öffnet anschließend die Kategorieauswahl.
 def Spiel_starten():
     global spiel, aktuelle_frage_nummer, spiel_gespeichert
     # QuizGame lädt Fragen und Kategorien ausschließlich aus der Datenbank.
@@ -216,6 +231,7 @@ def Spiel_starten():
     Kategorie_auswaehlen()
 
 
+# Baut die Oberfläche mit zufälliger Auswahl, allen Kategorien und Einzelauswahl auf.
 def Kategorie_auswaehlen():
     """Zeigt vor der ersten Frage die Kategorie-Auswahl an."""
     global canvas_bild_id, spiel_fragen_attribut, spiel_kategorien
@@ -262,6 +278,7 @@ def Kategorie_auswaehlen():
     )
 
 
+# Lädt die gewählte Kategorie und stellt die zwanzig Fragen für die Runde zusammen.
 def Kategorie_starten(auswahl):
     global aktuelle_frage_nummer, spiel
     if auswahl == "random" and spiel_kategorien:
@@ -320,6 +337,7 @@ def Kategorie_starten(auswahl):
     Frage_anzeigen()
 
 
+# Zeigt die aktuelle Frage, den Timer, den Score und die Antwortmöglichkeiten an.
 def Frage_anzeigen():
     global aktuelle_frage_nummer, canvas_bild_id, spiel_gespeichert, antwort_buttons
     global frage_startzeit, timer_after_id, timer_text_id
@@ -432,6 +450,7 @@ def Frage_anzeigen():
         antwort_buttons.append(button)
 
 
+# Prüft die gewählte Antwort und zeigt richtige, falsche sowie Punktwerte farbig an.
 def Antwort_geklickt(auswahl):
     global timer_after_id
     # Antwort_pruefen kann die aktuelle Frage bereits weiterschalten (oder am
@@ -521,6 +540,7 @@ def Antwort_geklickt(auswahl):
         command=Frage_anzeigen
     ).place(relx=0.5, rely=0.92, anchor="center", width=140)
 
+# Prüft Login oder Registrierung und öffnet bei Erfolg die persönliche Oberfläche.
 def Passwort_pruefen(passwort_entry, registrieren=False):
     global aktueller_benutzername
     benutzername = benutzername_entry.get().strip()
@@ -545,6 +565,7 @@ def Passwort_pruefen(passwort_entry, registrieren=False):
         canvas.itemconfig(status_text_id, text="Benutzername oder Passwort falsch!", fill="#f87171")
 
 
+# Blendet das Passwortfeld ein und setzt den passenden Login- oder Registrieren-Button.
 def Passwort_eingabe(registrieren=False):
     global passwort_entry, Button_Passwort
     if not benutzername_entry.get().strip():
@@ -575,9 +596,11 @@ def Passwort_eingabe(registrieren=False):
     )
     Button_Passwort.place(relx=0.5, rely=0.89, anchor="center")
 
+# Startet den normalen Login-Vorgang über das Passwortfeld.
 def Anmelden():
     Passwort_eingabe(registrieren=False)
 
+# Erstellt die Anmelde-, Registrier- und Beenden-Schaltflächen der Startseite.
 Button_Anmelden = tk.Button(root, text="Weiter", font=("Arial", 12, "bold"), command=Anmelden, width=15)
 Button_Anmelden.place(relx=0.5, rely=0.79, anchor="center")
 
@@ -591,4 +614,5 @@ Button_beenden = tk.Button(root, text="Beenden", font=("Arial", 11), command=roo
 Button_beenden.place(relx=0.5, rely=0.95, anchor="center")
 
 
+# Startet die Tkinter-Ereignisschleife und hält das Programmfenster geöffnet.
 root.mainloop()
