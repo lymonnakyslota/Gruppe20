@@ -7,7 +7,7 @@ import random
 import time
 
 
-from game_logic import QuizGame
+from game_logic import QuizGame, kategorien_laden_aus_db
 from rangliste import format_ranking, get_top, save_score, _name_key
 
 accounts_ordner = Path(__file__).resolve().parent / "Accounts"
@@ -69,6 +69,19 @@ def Fenster_groesse_geaendert(event):
     # Canvas-Texte wie platzierte Buttons positionieren: Koordinaten mitskalieren,
     # Schriftgröße und Textbreite jedoch unverändert lassen.
     canvas.scale("all", 0, 0, faktor_x, faktor_y)
+    # Alle Canvas-Texte sollen auch bei geänderter Fensterbreite mittig bleiben.
+    for item in canvas.find_all():
+        if canvas.type(item) == "text":
+            koordinaten = canvas.coords(item)
+            if koordinaten:
+                canvas.coords(item, breite / 2, *koordinaten[1:])
+
+    # Antwort-Rückmeldung und Punkte bleiben mit den festen Platzhalter-Positionen
+    # im Verhältnis zum Fenster. So springen sie nicht nach einer Größenänderung.
+    for item in canvas.find_withtag("feedback_status"):
+        canvas.coords(item, breite / 2, hoehe * 770 / 941)
+    for item in canvas.find_withtag("feedback_punkte"):
+        canvas.coords(item, breite / 2, hoehe * 800 / 941)
 
     letzte_canvas_groesse = (breite, hoehe)
     Hintergrund_zeichnen()
@@ -215,7 +228,9 @@ def Kategorie_auswaehlen():
     canvas.create_text(836, 180, text="Kategorie auswählen", font=("Arial", 28, "bold"), fill="white")
 
     spiel_fragen_attribut = None
-    spiel_kategorien = []
+    # Kategorien aus der gesamten Datenbank laden; die zufällige Spielrunde
+    # enthält nur Fragen einer einzigen Kategorie.
+    spiel_kategorien = kategorien_laden_aus_db()
     kategorieschluessel = ("category", "category_name", "kategorie")
     fragen = None
     for attribut, wert in vars(spiel).items():
@@ -225,7 +240,7 @@ def Kategorie_auswaehlen():
                 spiel_fragen_attribut = attribut
                 break
 
-    if fragen is not None:
+    if not spiel_kategorien and fragen is not None:
         for frage in fragen:
             kategorie = next((frage.get(key) for key in kategorieschluessel if frage.get(key)), None)
             if kategorie is not None and str(kategorie) not in spiel_kategorien:
@@ -248,16 +263,26 @@ def Kategorie_auswaehlen():
 
 
 def Kategorie_starten(auswahl):
-    global aktuelle_frage_nummer
+    global aktuelle_frage_nummer, spiel
+    if auswahl == "random" and spiel_kategorien:
+        auswahl = random.choice(spiel_kategorien)
+
+    # Nicht aus dem zufällig geladenen Start-Fragensatz filtern: dieser Satz
+    # stammt nur aus einer Kategorie. Stattdessen die gewählte Kategorie direkt
+    # aus der Datenbank laden.
+    if auswahl == "all":
+        alle_fragen = []
+        for kategorie in spiel_kategorien:
+            alle_fragen.extend(QuizGame(kategorie=kategorie).fragen)
+        if spiel_fragen_attribut:
+            setattr(spiel, spiel_fragen_attribut, alle_fragen)
+    elif auswahl in spiel_kategorien:
+        spiel = QuizGame(kategorie=auswahl)
+
     fragen = getattr(spiel, spiel_fragen_attribut, None) if spiel_fragen_attribut else None
     if isinstance(fragen, list) and fragen:
         alle_fragen = list(fragen)
         fragenpool = list(alle_fragen)
-        if auswahl == "random":
-            if spiel_kategorien:
-                auswahl = random.choice(spiel_kategorien)
-            else:
-                auswahl = "all"
         if auswahl != "all":
             schluessel = ("category", "category_name", "kategorie")
             gefiltert = [
@@ -465,7 +490,8 @@ def Antwort_geklickt(auswahl):
         836, 770,
         text=meldung,
         font=("Arial", 18, "bold"),
-        fill="#4ade80" if ergebnis["richtig"] else "#f87171"
+        fill="#4ade80" if ergebnis["richtig"] else "#f87171",
+        tags="feedback_status"
     )
 
     grundpunkte = ergebnis.get("punkte_dazu", 0) - ergebnis.get("zeitbonus", 0)
@@ -476,14 +502,16 @@ def Antwort_geklickt(auswahl):
             836, 800,
             text=punkte_text,
             font=("Arial", 16, "bold"),
-            fill="#f5c542"
+            fill="#f5c542",
+            tags="feedback_punkte"
         )
     else:
         canvas.create_text(
             836, 800,
             text=f"{grundpunkte} Punkte",
             font=("Arial", 16, "bold"),
-            fill="white"
+            fill="white",
+            tags="feedback_punkte"
         )
 
     tk.Button(

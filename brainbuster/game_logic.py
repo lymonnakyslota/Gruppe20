@@ -8,19 +8,52 @@ from pathlib import Path
 DB_PFAD = Path(__file__).resolve().parent / "Questions" / "questions.db"
 TABELLENNAME = "questions"  # Falls eure Tabelle anders heißt: hier ändern
 
+#Alle vorhandenen Kategorien laden, damit sie in der Benutzeroberfläche ausgewählt werden können.
+def kategorien_laden_aus_db():
+    with sqlite3.connect(DB_PFAD) as verbindung:
+        reihen = verbindung.execute(f"""
+            SELECT DISTINCT TRIM(category)
+            FROM {TABELLENNAME}
+            WHERE category IS NOT NULL AND TRIM(category) <> ''
+            ORDER BY TRIM(category)
+        """).fetchall()
+
+    return [reihe[0] for reihe in reihen]
+
+
 #Definition der Funktion zum Laden von Fragen aus der Datenbank. Die Fragen werden zufällig ausgewählt und in einer Liste gespeichert.
-def fragen_laden_aus_db():
+def fragen_laden_aus_db(kategorie=None):
     with sqlite3.connect(DB_PFAD) as verbindung:
         verbindung.row_factory = sqlite3.Row
-        #Die SQL-Abfrage wählt 20 zufällige Fragen aus der Tabelle aus und gibt sie als Liste von Dictionaries zurück.
-        zeilen = verbindung.execute(f"""
-            SELECT id, category, question,
-                   answer_a, answer_b, answer_c, answer_d,
-                   correct_answer, points
-            FROM {TABELLENNAME}
-            ORDER BY RANDOM()
-            LIMIT 20
-        """).fetchall()
+
+        # Wird eine Kategorie übergeben, werden daraus Fragen geladen.
+        # Ohne Auswahl bleibt das zufällige Auswählen einer Kategorie möglich.
+        if kategorie:
+            zeilen = verbindung.execute(f"""
+                SELECT id, category, question,
+                       answer_a, answer_b, answer_c, answer_d,
+                       correct_answer, points
+                FROM {TABELLENNAME}
+                WHERE TRIM(category) = TRIM(?)
+                ORDER BY RANDOM()
+                LIMIT 20
+            """, (kategorie,)).fetchall()
+        else:
+            zeilen = verbindung.execute(f"""
+                SELECT id, category, question,
+                       answer_a, answer_b, answer_c, answer_d,
+                       correct_answer, points
+                FROM {TABELLENNAME}
+                WHERE category = (
+                    SELECT category
+                    FROM {TABELLENNAME}
+                    GROUP BY category
+                    ORDER BY RANDOM()
+                    LIMIT 1
+                )
+                ORDER BY RANDOM()
+                LIMIT 20
+            """).fetchall()
 
     fragen = []
 #Die Funktion überprüft, ob die richtige Antwort in der Datenbank korrekt angegeben ist (A, B, C oder D). Wenn nicht, wird eine Fehlermeldung ausgegeben. Ansonsten werden die Fragen in einer Liste gespeichert und zurückgegeben.
@@ -51,8 +84,8 @@ def fragen_laden_aus_db():
 #Die Klasse QuizGame verwaltet den Spielzustand, einschließlich der aktuellen Frage, der Punktzahl und der Anzahl der richtigen Antworten. Sie bietet Methoden zum Abrufen der aktuellen Frage, zum Überprüfen der Antwort und zum Erstellen einer Zusammenfassung des Spiels.
 class QuizGame:
     #definieren der Attribute für das Quiz-Spiel, einschließlich der Liste der Fragen, des aktuellen Frage-Index, der Punktzahl und der Anzahl der richtigen Antworten.
-    def __init__(self):
-        self.fragen = fragen_laden_aus_db()
+    def __init__(self, kategorie=None):
+        self.fragen = fragen_laden_aus_db(kategorie)
         self.frage_index = 0
         self.punkte = 0
         self.richtige_antworten = 0
