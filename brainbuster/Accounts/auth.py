@@ -41,6 +41,8 @@ def min_requirements(username, password):
         return False
     return True
 
+# Test part wird später entfernt oder auskommentiert
+
 import time
 
 if __name__ == "__main__":
