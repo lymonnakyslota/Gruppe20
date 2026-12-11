@@ -7,6 +7,7 @@ gegenseitig beeinflussen.
 """
 
 import os
+import sqlite3
 import sys
 
 import pytest
@@ -217,3 +218,45 @@ def test_get_top_punkte_gehen_vor_namen(tmp_path):
     assert get_top(10, db_file=db) == [
         ("anna", 300), ("Bea", 100), ("Zoe", 50)
     ]
+
+
+# ---------------------------------------------------------------------------
+# Bestwert pro Spieler (Duplikat-Politik, Variante B)
+# ---------------------------------------------------------------------------
+
+# 21: Derselbe Spieler erscheint nur einmal, und zwar mit seinem Bestwert.
+def test_get_top_bestwert_pro_spieler(tmp_path):
+    db = str(tmp_path / "test.db")
+    for punkte in (50, 90, 30):
+        save_score("1234", punkte, db_file=db)
+    assert get_top(10, db_file=db) == [("1234", 90)]
+
+
+# 22: Die Anzeige gruppiert nur - die Datenbank behält jedes Spiel.
+def test_get_top_behaelt_alle_spiele_in_db(tmp_path):
+    db = str(tmp_path / "test.db")
+    for punkte in (50, 90, 30):
+        save_score("1234", punkte, db_file=db)
+    get_top(10, db_file=db)
+    verbindung = sqlite3.connect(db)
+    try:
+        anzahl = verbindung.execute("SELECT COUNT(*) FROM scores").fetchone()[0]
+    finally:
+        verbindung.close()
+    assert anzahl == 3
+
+
+# 23: Schreibweisen desselben Namens werden gruppiert ("Anna" und "anna").
+def test_get_top_fasst_gross_klein_zusammen(tmp_path):
+    db = str(tmp_path / "test.db")
+    save_score("Anna", 80, db_file=db)
+    save_score("anna", 100, db_file=db)
+    assert get_top(10, db_file=db) == [("anna", 100)]
+
+
+# 24: Auch Umlaute gehören zum selben Spieler ("Ärger" und "Arger").
+def test_get_top_fasst_umlaute_zusammen(tmp_path):
+    db = str(tmp_path / "test.db")
+    save_score("Ärger", 80, db_file=db)
+    save_score("Arger", 100, db_file=db)
+    assert get_top(10, db_file=db) == [("Arger", 100)]

@@ -7,7 +7,7 @@ import random
 
 
 from game_logic import QuizGame
-from rangliste import format_ranking, get_top, save_score
+from rangliste import format_ranking, get_top, save_score, _name_key
 
 accounts_ordner = Path(__file__).resolve().parent / "Accounts"
 if str(accounts_ordner) not in sys.path:
@@ -292,8 +292,15 @@ def Frage_anzeigen():
             spiel_gespeichert = True
 
         # P4.3 (Must): Rangliste direkt am Spielende anzeigen, nicht nur per Button.
+        # Salem: Platz am Bestwert des Spielers messen, nicht am letzten Lauf -
+        # get_top() liefert pro Spieler nur den Bestwert.
         alle = get_top(1000)
-        platz = 1 + sum(1 for _, punkte in alle if punkte > spiel.punkte)
+        eigener_bestwert = max(
+            (punkte for name, punkte in alle
+             if _name_key(name) == _name_key(spieler)),
+            default=spiel.punkte,
+        )
+        platz = 1 + sum(1 for _, punkte in alle if punkte > eigener_bestwert)
         neuer_rekord = platz == 1
 
         canvas.create_text(

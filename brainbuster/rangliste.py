@@ -63,6 +63,8 @@ def get_top(limit=10, db_file=DB_FILE):
     """Liefert die Top-`limit` Ergebnisse, absteigend nach Punkten.
 
     Rückgabe: Liste von (username, score)-Tupeln.
+    Pro Spieler erscheint nur der Bestwert; die Datenbank behält alle
+    Spiele. "Anna" und "anna" gelten dabei als derselbe Spieler.
     Bei gleicher Punktzahl entscheidet der Name alphabetisch, wobei
     Groß/Klein und Umlaute keine Rolle spielen ("Ärger" kommt vor "Bea").
     Legt die Tabelle bei Bedarf an, damit der Aufruf vor dem ersten
@@ -73,11 +75,17 @@ def get_top(limit=10, db_file=DB_FILE):
     init_scores(db_file)
     db = _verbindung(db_file)
     try:
-        rows = db.execute(
-            "SELECT username, score FROM scores ORDER BY score DESC"
-        ).fetchall()
+        rows = db.execute("SELECT username, score FROM scores").fetchall()
     finally:
         db.close()
+    # Bestwert je normalisiertem Namen: "Anna", "anna" und "Ärger", "Arger"
+    # gelten als derselbe Spieler. Die Datenbank behält alle Spiele.
+    beste = {}
+    for username, score in rows:
+        schluessel = _name_key(username)
+        if schluessel not in beste or score > beste[schluessel][1]:
+            beste[schluessel] = (username, score)
+    rows = list(beste.values())
     # In Python sortieren: SQLite vergleicht Text Byte für Byte, dabei
     # landen alle Großbuchstaben vor allen Kleinbuchstaben und "Ä" hinter "z".
     rows.sort(key=lambda r: (-r[1], _name_key(r[0]), r[0]))
