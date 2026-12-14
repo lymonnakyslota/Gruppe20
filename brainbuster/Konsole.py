@@ -1,9 +1,16 @@
 
 #Hier wird die Konsole für das Brainbuster-Quizspiel implementiert. Sie ermöglicht Benutzern, sich anzumelden, zu registrieren, als Gast zu spielen, Fragen aus verschiedenen Kategorien zu beantworten und ihre Punktzahl in einer Rangliste zu speichern.
+import argparse
 from pathlib import Path
 import random
 import sys
 import time
+
+if sys.stdout and hasattr(sys.stdout, "reconfigure"):
+	try:
+		sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+	except Exception:
+		pass
 
 from game_logic import QuizGame, kategorien_laden_aus_db
 from rangliste import format_ranking, get_top, save_score
@@ -26,12 +33,34 @@ account_db = init_db(
 	schema_file=str(ACCOUNTS_DIR / "schema.sql"),
 )
 
+def create_argument_parser():
+	parser = argparse.ArgumentParser(
+		prog="Konsole.py",
+		description="BrainBuster – Das interaktive Quiz- und Lernspiel (Konsolen-Version).",
+		formatter_class=argparse.RawDescriptionHelpFormatter,
+		epilog="""\
+Steuerungshilfe im Spiel:
+  In Menüs:   Nummer der gewünschten Option eingeben oder 'h' für Hilfe.
+  Beim Quiz:  Nummer der gewünschten Antwort (1-4) eingeben oder 'q' zum Beenden.
+  Bestätigen: Mit Enter zur nächsten Frage wechseln.
+""",
+	)
+	parser.add_argument(
+		"-r", "--ranking",
+		action="store_true",
+		help="Zeigt direkt die Top-10-Rangliste an und beendet das Programm.",
+	)
+	parser.add_argument(
+		"-g", "--guest",
+		action="store_true",
+		help="Startet das Spiel direkt als Gast (ohne Anmeldedialog).",
+	)
+	return parser
+
+
 def show_help():
-	print("\n=== Steuerungshilfe ===")
-	print("h: Diese Hilfe anzeigen")
-	print("In den Menüs: Gib die angezeigte Nummer der Auswahl ein.")
-	print("Beim Quiz: Gib die Nummer der gewünschten Antwort ein.")
-	print("Mit Enter bei 'Weiter mit Enter...' kannst du zur nächsten Frage wechseln.")
+	parser = create_argument_parser()
+	parser.print_help()
 
 #Hier wird die Funktion `authenticate` definiert, die den Benutzer auffordert, sich entweder einzuloggen, ein neues Konto zu erstellen oder als Gast zu spielen. Die Funktion überprüft die Eingaben und gibt den Benutzernamen zurück, wenn die Authentifizierung erfolgreich ist.
 def authenticate():
@@ -40,8 +69,11 @@ def authenticate():
 		choice = input("Auswahl: ").strip()
 		if choice == "3":
 			return "Gast"
+		if choice.lower() in ("h", "help"):
+			show_help()
+			continue
 		if choice not in ("1", "2"):
-			print("Bitte 1, 2 oder 3 eingeben.")
+			print("Bitte 1, 2 oder 3 eingeben (oder 'h' für Hilfe).")
 			continue
 
 		username = input("Benutzername: ").strip()
@@ -188,12 +220,20 @@ def play_quiz(username):
 
 		answer_start = time.monotonic()
 		while True:
-			choice = input("Deine Antwort (Nummer): ").strip()
+			choice = input("Deine Antwort (Nummer, 'q' zum Beenden): ").strip()
+			if choice.lower() in ("q", "quit", "exit", "x", ":q", "b", "beenden"):
+				print(f"\nQuiz vorzeitig beendet! Deine Punkte: {game.punkte}")
+				save_score(username or "Gast", game.punkte)
+				show_ranking()
+				return
+			if choice.lower() in ("h", "help"):
+				show_help()
+				continue
 			if choice.isdigit() and 1 <= int(choice) <= len(question["answers"]):
 				selected = int(choice) - 1
 				answer_time = time.monotonic() - answer_start
 				break
-			print("Bitte eine gültige Antwortnummer eingeben.")
+			print("Bitte eine gültige Antwortnummer eingeben (oder 'q' zum Beenden).")
 
 		result = game.antwort_pruefen(selected, antwortzeit=answer_time)
 		if isinstance(result, dict) and result.get("richtig"):
@@ -209,8 +249,8 @@ def play_quiz(username):
 		input("Weiter mit Enter...")
 
 
-def main():
-	username = authenticate()
+def main(initial_user=None):
+	username = initial_user or authenticate()
 	while True:
 		print(f"\n=== Brainbuster — {username} ===\n1. Spiel starten\n2. Rangliste\n3. Beenden")
 		choice = input("Auswahl: ").strip()
@@ -221,9 +261,19 @@ def main():
 		elif choice == "3":
 			print("Auf Wiedersehen!")
 			return
+		elif choice.lower() in ("h", "help"):
+			show_help()
 		else:
-			print("Bitte 1, 2 oder 3 eingeben.")
+			print("Bitte 1, 2 oder 3 eingeben (oder 'h' für Hilfe).")
 
 
 if __name__ == "__main__":
-	main()
+	parser = create_argument_parser()
+	args = parser.parse_args()
+
+	if args.ranking:
+		show_ranking()
+	elif args.guest:
+		main(initial_user="Gast")
+	else:
+		main()
