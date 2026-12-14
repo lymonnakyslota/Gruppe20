@@ -105,6 +105,7 @@ canvas.create_text(836, 590, text="Benutzername:", font=("Arial", 16, "bold"), f
 # Status-Text als Canvas-Objekt anlegen (am Anfang leer = komplett unsichtbar)
 status_text_id = canvas.create_text(836, 685, text="", font=("Arial", 13, "bold"), fill="white")
 
+
 benutzername_entry = tk.Entry(root, bg="white", fg="black", relief="solid", bd=2, font=("Arial", 14), justify="center")
 benutzername_entry.place(relx=0.5, rely=0.68, anchor="center", width=260)
 benutzername_entry.focus()
@@ -604,6 +605,7 @@ def Anmelden():
 Button_Anmelden = tk.Button(root, text="Weiter", font=("Arial", 12, "bold"), command=Anmelden, width=15)
 Button_Anmelden.place(relx=0.5, rely=0.79, anchor="center")
 
+#Hier wird die Schaltfläche "Registrieren" erstellt, die den Benutzer zur Passwort-Eingabe für die Registrierung weiterleitet. Die Schaltfläche wird auf dem Hauptfenster positioniert.
 Button_Registrieren = tk.Button(
     root, text="Registrieren", font=("Arial", 12, "bold"),
     command=lambda: Passwort_eingabe(registrieren=True), width=15
