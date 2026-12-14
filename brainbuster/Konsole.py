@@ -1,10 +1,17 @@
 
 #Hier wird die Konsole für das Brainbuster-Quizspiel implementiert. Sie ermöglicht Benutzern, sich anzumelden, zu registrieren, als Gast zu spielen, Fragen aus verschiedenen Kategorien zu beantworten und ihre Punktzahl in einer Rangliste zu speichern.
 import argparse
+import os
 from pathlib import Path
 import random
+import subprocess
 import sys
 import time
+
+def clear_screen():
+	"""Leert das Terminal für eine aufgeräumte Anzeige (nur wenn interaktiv)."""
+	if sys.stdout and hasattr(sys.stdout, "isatty") and sys.stdout.isatty():
+		subprocess.run("cls" if os.name == "nt" else "clear", shell=True)
 
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 	try:
@@ -42,7 +49,7 @@ def create_argument_parser():
 Steuerungshilfe im Spiel:
   In Menüs:   Nummer der gewünschten Option eingeben oder 'h' für Hilfe.
   Beim Quiz:  Nummer der gewünschten Antwort (1-4) eingeben oder 'q' zum Beenden.
-  Bestätigen: Mit Enter zur nächsten Frage wechseln.
+  Ablauf:     Nach jeder Antwort geht es mit Enter zur nächsten Frage weiter.
 """,
 	)
 	parser.add_argument(
@@ -65,15 +72,18 @@ def show_help():
 #Hier wird die Funktion `authenticate` definiert, die den Benutzer auffordert, sich entweder einzuloggen, ein neues Konto zu erstellen oder als Gast zu spielen. Die Funktion überprüft die Eingaben und gibt den Benutzernamen zurück, wenn die Authentifizierung erfolgreich ist.
 def authenticate():
 	while True:
-		print("\n=== Brainbuster ===\n1. Einloggen\n2. Registrieren\n3. Als Gast spielen")
+		print("\n=== Brainbuster ===\n1. Einloggen\n2. Registrieren\n3. Als Gast spielen\nq. Beenden")
 		choice = input("Auswahl: ").strip()
+		if choice.lower() in ("q", "quit", "exit"):
+			print("Auf Wiedersehen!")
+			sys.exit(0)
 		if choice == "3":
 			return "Gast"
 		if choice.lower() in ("h", "help"):
 			show_help()
 			continue
 		if choice not in ("1", "2"):
-			print("Bitte 1, 2 oder 3 eingeben (oder 'h' für Hilfe).")
+			print("Bitte 1, 2, 3 oder 'q' eingeben (oder 'h' für Hilfe).")
 			continue
 
 		username = input("Benutzername: ").strip()
@@ -124,9 +134,12 @@ def choose_category(game):
 	print("\n=== Kategorie auswählen ===\n0. Alle Kategorien\nr. Zufällige Kategorie")
 	for number, category in enumerate(categories, start=1):
 		print(f"{number}. {category}")
+	print("q. Zurück zum Hauptmenü")
 
 	while True:
 		choice = input("Auswahl: ").strip().lower()
+		if choice in ("q", "quit", "exit", "b"):
+			return "abgebrochen"
 		if choice == "0":
 			selected = "all"
 		elif choice == "r":
@@ -196,69 +209,86 @@ def correct_answer_index(question, result):
 
 def play_quiz(username):
 	game = QuizGame()
-	choose_category(game)
+	if choose_category(game) == "abgebrochen":
+		return
 	question_number = 0
+	total_questions = len(getattr(game, "fragen", [])) or 20
 
 	while True:
 		question = game.aktuelle_frage()
 		if question is None:
-			print(f"\nSpiel beendet! Deine Punkte: {game.punkte}")
+			clear_screen()
+			print("\n" + "=" * 52)
+			print(f"  SPIEL BEENDET! Deine Punkte: {game.punkte}")
+			print("=" * 52 + "\n")
 			save_score(username or "Gast", game.punkte)
 			show_ranking()
 			return
 
 		question_number += 1
-		print(f"\nFrage {question_number} | Score: {game.punkte}\n{question['question']}")
+		clear_screen()
+		print("=" * 52)
+		print(f"  FRAGE {question_number:02d} / {total_questions:02d}   |   PUNKTESTAND: {game.punkte}")
+		print("=" * 52)
+		print(f"\n  {question['question']}\n")
 		for number, answer in enumerate(question["answers"], start=1):
-			print(f"  {number}. {answer}")
+			print(f"    {number}) {answer}")
+		print()
 
 		answer_start = time.monotonic()
 		while True:
-			choice = input("Deine Antwort (Nummer, 'q' zum Beenden): ").strip()
+			choice = input("  Deine Antwort [1-4]: ").strip()
 			if choice.lower() in ("q", "quit", "exit", "x", ":q", "b", "beenden"):
-				print(f"\nQuiz vorzeitig beendet! Deine Punkte: {game.punkte}")
+				clear_screen()
+				print(f"\nQuiz vorzeitig beendet! Deine Punkte: {game.punkte}\n")
 				save_score(username or "Gast", game.punkte)
 				show_ranking()
 				return
-			if choice.lower() in ("h", "help"):
-				show_help()
-				continue
 			if choice.isdigit() and 1 <= int(choice) <= len(question["answers"]):
 				selected = int(choice) - 1
 				answer_time = time.monotonic() - answer_start
 				break
-			print("Bitte eine gültige Antwortnummer eingeben (oder 'q' zum Beenden).")
+			print("  Bitte wähle eine Zahl von 1 bis 4 (oder 'q' zum Beenden).")
 
 		result = game.antwort_pruefen(selected, antwortzeit=answer_time)
+		print()
 		if isinstance(result, dict) and result.get("richtig"):
-			print("Richtig!")
+			print("  [✓] Richtig!")
 			if result.get("zeitbonus", 0):
-				print(f"Zeitbonus: +{result['zeitbonus']} Punkte")
+				print(f"      Zeitbonus: +{result['zeitbonus']} Punkte")
 		else:
 			correct = correct_answer_index(question, result)
 			if correct is not None and 0 <= correct < len(question["answers"]):
-				print(f"Falsch. Richtige Antwort: {question['answers'][correct]}")
+				print(f"  [✗] Falsch! Richtige Lösung: {question['answers'][correct]}")
 			else:
-				print("Falsch!")
-		input("Weiter mit Enter...")
+				print("  [✗] Falsch!")
+
+		print()
+		next_action = input("  Weiter mit [Enter]...").strip().lower()
+		if next_action in ("q", "quit", "exit", "x", ":q", "b", "beenden"):
+			clear_screen()
+			print(f"\nQuiz vorzeitig beendet! Deine Punkte: {game.punkte}\n")
+			save_score(username or "Gast", game.punkte)
+			show_ranking()
+			return
 
 
 def main(initial_user=None):
 	username = initial_user or authenticate()
 	while True:
-		print(f"\n=== Brainbuster — {username} ===\n1. Spiel starten\n2. Rangliste\n3. Beenden")
+		print(f"\n=== Brainbuster — {username} ===\n1. Spiel starten\n2. Rangliste\n3. Beenden (oder 'q')")
 		choice = input("Auswahl: ").strip()
 		if choice == "1":
 			play_quiz(username)
 		elif choice == "2":
 			show_ranking()
-		elif choice == "3":
+		elif choice.lower() in ("3", "q", "quit", "exit"):
 			print("Auf Wiedersehen!")
 			return
 		elif choice.lower() in ("h", "help"):
 			show_help()
 		else:
-			print("Bitte 1, 2 oder 3 eingeben (oder 'h' für Hilfe).")
+			print("Bitte 1, 2, 3 oder 'q' eingeben (oder 'h' für Hilfe).")
 
 
 if __name__ == "__main__":
