@@ -8,7 +8,7 @@ from questions_db import (
     get_questions_by_category,
     get_all_categories
 )
-с
+
 app = Flask(__name__)
 
 
