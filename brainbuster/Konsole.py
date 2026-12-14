@@ -195,12 +195,6 @@ def correct_answer_index(question, result):
 
 
 def play_quiz(username):
-	try:
-		from Questions.import_questions import get_questions_from_api
-		get_questions_from_api()
-	except Exception as error:
-		print(f"API-Fragen nicht geladen ({type(error).__name__}); vorhandene Fragen werden verwendet.")
-
 	game = QuizGame()
 	choose_category(game)
 	question_number = 0
