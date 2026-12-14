@@ -1,5 +1,4 @@
 #Gibt Funktionen für die erstellung von Hashwerten und und validierung von Passwörtern.
-#
 
 
 import secrets
@@ -40,13 +39,3 @@ def min_requirements(username, password):
     if len(username) == 0:
         return False
     return True
-
-# Test part wird später entfernt oder auskommentiert
-
-import time
-
-if __name__ == "__main__":
-    start = time.perf_counter()
-    print(create_secure_hash("Insecure123"))
-    dauer = time.perf_counter() - start
-    print(f"Dauer: {dauer:.4f} Sekunden")
