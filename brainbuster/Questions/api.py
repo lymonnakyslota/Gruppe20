@@ -8,11 +8,11 @@ from questions_db import (
     get_questions_by_category,
     get_all_categories
 )
-
+# Flask-Anwendung erstellen
 app = Flask(__name__)
 
 
-# JSON-Daten ohne Unicode-Codierung zurückgeben
+# Daten in das JSON-Format umwandeln und als Antwort zurückgeben
 def json_response(data):
     return app.response_class(
         response=json.dumps(data, ensure_ascii=False),
@@ -21,7 +21,7 @@ def json_response(data):
     )
 
 
-# Startseite der API
+# Startseite der API; prüft, ob die API läuft
 @app.route("/")
 def home():
     return "BrainBusters API is running!"
@@ -56,12 +56,12 @@ def category_questions():
     return json_response(fragen)
 
 
-# Alle Kategorien anzeigen
+# Alle verfügbaren Kategorien anzeigen
 @app.route("/categories")
 def show_categories():
     kategorien = get_all_categories()
     return json_response(kategorien)
 
-
+# Die Anwendung starten, wenn das Skript direkt ausgeführt wird
 if __name__ == "__main__":
     app.run(debug=True)
