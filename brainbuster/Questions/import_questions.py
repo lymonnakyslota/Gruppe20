@@ -10,7 +10,7 @@ from pathlib import Path
 DB_FILE = Path(__file__).resolve().parent / "questions.db"
 TOKEN_FILE = Path(__file__).resolve().parent / "token.txt"
 
-# Kategorien der Open Trivia DB
+# Kategorien der Open Trivia DB und ihre IDs 
 CATEGORIES = {
     "Mythologie": 20,
     "Politik": 24,
@@ -21,14 +21,14 @@ CATEGORIES = {
 }
 
 
-# HTML-Zeichen und Leerzeichen bereinigen
+# HTML Zeichen und Leerzeichen aus den Fragen entfernen
 def clean_text(text):
     text = html.unescape(text)
     text = " ".join(text.split())
     return text.strip()
 
 
-# Session Token laden oder erstellen
+# Vorhandenen Token laden oder neuen von OpenTDB anfordern
 def get_token():
     if TOKEN_FILE.exists():
         return TOKEN_FILE.read_text().strip()
@@ -46,10 +46,11 @@ def get_token():
     return token
 
 
-# Neue Fragen von der API laden
+# Neue Fragen von der API OpenTDB laden
 def import_questions(category, category_id, token, amount=50):
 
     try:
+    # Getragene Anfrage an die Open Trivia DB API, um Fragen zu erhalten
         response = requests.get(
             "https://opentdb.com/api.php",
             params={
@@ -60,7 +61,7 @@ def import_questions(category, category_id, token, amount=50):
             },
             timeout=15
         )
-
+# Prüfen, ob die Anfrage erfolgreich war und die Antwortdaten im JSON-Format vorliegen
         if hasattr(response, "raise_for_status"):
             response.raise_for_status()
 
@@ -75,7 +76,7 @@ def import_questions(category, category_id, token, amount=50):
         TOKEN_FILE.unlink(missing_ok=True)
         token = get_token()
         return import_questions(category, category_id, token, amount)
-
+    # Prüfen ob die API erfolgreich Fragenzurückgegeben hat
     if data.get("response_code", 0) != 0:
         print(f"Keine Fragen für {category} verfügbar.")
         return token
@@ -104,7 +105,7 @@ def import_questions(category, category_id, token, amount=50):
             clean_text(a)
             for a in frage["incorrect_answers"]
         ]
-
+    # Nur Fragen mit genau 4 Antwortmöglichkeiten speichern
         if len(answers) != 4:
             continue
 
