@@ -8,7 +8,7 @@ from questions import questions
 DB_FILE = Path(__file__).resolve().parent / "questions.db"
 
 
-# Alle Fragen laden
+# Alle Fragen laden, wenn die Datenbank leer ist, werden die Fragen aus der questions.py Datei geladen
 def get_questions():
     verbindung = sqlite3.connect(DB_FILE)
     cursor = verbindung.cursor()
@@ -47,6 +47,7 @@ def get_questions():
                 f["points"]
             ))
 
+# # Änderungen in der Datenbank speichern
     verbindung.commit()
 
     cursor.execute("SELECT * FROM questions")
@@ -61,7 +62,7 @@ def get_questions():
 def get_questions_by_category(category):
     verbindung = sqlite3.connect(DB_FILE)
     cursor = verbindung.cursor()
-
+# fragen nach Kategorie abrufen
     cursor.execute(
         "SELECT * FROM questions WHERE category = ?",
         (category,)
@@ -111,7 +112,7 @@ def get_random_questions_by_category(category, amount=20):
     )
 
 
-# Kategorien zusammenführen
+# Kategorien zusammenführen und Namen korrigieren
 def fix_categories():
     verbindung = sqlite3.connect(DB_FILE)
     cursor = verbindung.cursor()
