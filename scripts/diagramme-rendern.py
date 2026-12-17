@@ -1,13 +1,13 @@
-"""Erzeugt die Bilder zum Sequenzdiagramm aus docs/diagramme/pipeline-sequenz.md.
+"""Erzeugt die Bilder (SVG und PNG) zu den Diagrammen in docs/diagramme/.
 
-Der Mermaid-Block in dieser Markdown-Datei ist die einzige Quelle. Nach jeder
-Änderung dort einmal ausführen:
+Der Mermaid-Block in der jeweiligen Markdown-Datei ist die einzige Quelle.
+Aufruf ohne Argumente rendert das Pipeline-Sequenzdiagramm:
 
     python scripts/diagramme-rendern.py
 
-Optional mit einer anderen Quelle, zum Beispiel direkt aus der Vault-Notiz:
+Mit Pfad als Argument wird das angegebene Diagramm gerendert:
 
-    python scripts/diagramme-rendern.py "C:\\Pfad\\zur\\Notiz.md"
+    python scripts/diagramme-rendern.py docs/diagramme/klassendiagramm.md
 
 Die Bilder landen immer in docs/diagramme/.
 
@@ -39,18 +39,19 @@ def main():
     if not bloecke:
         raise SystemExit(f"Kein Mermaid-Block in {quelle.name} gefunden")
 
-    # Eine Vault-Notiz kann mehrere Diagramme enthalten (z. B. Klassendiagramm
-    # und Sequenzdiagramm). Gerendert wird das Sequenzdiagramm.
-    sequenz = [b for b in bloecke if b.lstrip().startswith("sequenceDiagram")]
-    if len(sequenz) == 1:
-        block = sequenz[0]
+    basis_name = quelle.stem
+
+    # Passenden Mermaid-Block auswählen
+    if "sequenz" in basis_name.lower():
+        sequenz = [b for b in bloecke if b.lstrip().startswith("sequenceDiagram")]
+        block = sequenz[0] if sequenz else bloecke[0]
+    elif "klassen" in basis_name.lower():
+        klassen = [b for b in bloecke if b.lstrip().startswith("classDiagram")]
+        block = klassen[0] if klassen else bloecke[0]
     elif len(bloecke) == 1:
         block = bloecke[0]
     else:
-        raise SystemExit(
-            f"{len(bloecke)} Mermaid-Blöcke in {quelle.name} gefunden, "
-            "davon kein eindeutiges Sequenzdiagramm"
-        )
+        block = bloecke[0]
 
     if shutil.which("npx") is None:
         raise SystemExit("npx nicht gefunden. Node.js installieren: https://nodejs.org")
@@ -60,7 +61,7 @@ def main():
         quelle_mmd.write_text(block + "\n", encoding="utf-8")
 
         for endung in FORMATE:
-            ziel = ZIEL_ORDNER / f"pipeline-sequenz.{endung}"
+            ziel = ZIEL_ORDNER / f"{basis_name}.{endung}"
             befehl = [
                 "npx", "-y", "@mermaid-js/mermaid-cli",
                 "-i", str(quelle_mmd),
